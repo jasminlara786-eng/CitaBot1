@@ -1,0 +1,12 @@
+TELEGRAM BOT BANANE KA TAREEQA (message receive karne ke liye)
+
+1. Telegram mein @BotFather kholo. /newbot likho. Bot ka naam aur phir username (aakhir mein "bot") do.
+2. BotFather ek TOKEN dega (jaise 123456:ABC...). Isay kisi ko mat dikhao.
+3. Apne naye bot ko Telegram mein kholo aur ek dafa /start dabao. (Ye zaroori hai, warna bot aap ko message nahi bhej sakta.)
+4. Chat ID nikalo: @userinfobot ko /start bhejo, wo "Id: 123456789" batayega. Wahi aap ki Chat ID hai.
+   (Ya browser mein https://api.telegram.org/bot<TOKEN>/getUpdates kholo aur "chat":{"id": ...} dekho.)
+5. Extension popup mein Telegram wale box mein Bot token aur Chat ID likho. "Telegram ON" tick rakho. Save dabao.
+6. "Test message" dabao. Telegram par "TEST - Cita Bot" aana chahiye.
+
+Booking confirm hone par bot ye bhejta hai: naam, NIE, Justificante, Dia, Hora, oficina, phir 3 screenshot.
+Token leak ho jaye to @BotFather mein /revoke se naya bana lo.

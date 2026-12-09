@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<title>Cita Previa AUTO</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;width:480px;background:linear-gradient(160deg,#f0f4ff 0%,#fdf0ff 40%,#fff5f0 100%);color:#111133;padding-bottom:16px;min-height:300px}
+
+/* ── HEADER ── */
+.hdr{background:linear-gradient(135deg,#1a44dd 0%,#7700ee 50%,#cc0077 100%);padding:10px 14px 8px;text-align:center;position:relative;overflow:hidden}
+.hdr::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 20% 50%,rgba(255,255,255,.12) 0%,transparent 60%)}
+.hdr h1{font-size:13px;font-weight:800;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.3);position:relative}
+.hdr p{font-size:9px;color:rgba(255,255,255,.8);margin-top:2px;position:relative}
+.badges{display:flex;gap:3px;justify-content:center;margin-top:5px;flex-wrap:wrap;position:relative}
+.bdg{font-size:8px;font-weight:700;padding:2px 6px;border-radius:20px;text-transform:uppercase;letter-spacing:.3px}
+.bg{background:linear-gradient(135deg,#00cc66,#00aa44);color:#fff}
+.bb{background:linear-gradient(135deg,#3388ff,#1155dd);color:#fff}
+.bp{background:linear-gradient(135deg,#aa00ff,#7700cc);color:#fff}
+.bo{background:linear-gradient(135deg,#ff8800,#dd6600);color:#fff}
+.br{background:linear-gradient(135deg,#ff3355,#cc1133);color:#fff}
+/* ── CLEAR COOKIES BUTTON ── */
+.clearcookiebtn{position:absolute;top:8px;right:10px;background:rgba(255,60,60,.18);border:1.5px solid rgba(255,100,100,.5);border-radius:7px;color:#ffcccc;cursor:pointer;font-size:8.5px;font-weight:800;padding:4px 8px;white-space:nowrap;letter-spacing:.3px;transition:all .15s;z-index:10}
+.clearcookiebtn:hover{background:rgba(255,40,40,.35);border-color:#ff6666;color:#fff}
+.clearcookiebtn:active{transform:scale(.95)}
+
+.clearpanel-btn{padding:5px 7px;border:1.5px solid #cc3333;border-radius:7px;background:#fff0f0;color:#cc2222;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;letter-spacing:.3px}
+
+/* ── PERSON TABS ── */
+.person-tabs{background:linear-gradient(90deg,#e8f0ff,#f5e8ff,#fff0e8);border-bottom:2px solid transparent;border-image:linear-gradient(90deg,#4488ff,#aa00ff,#ff4488) 1;display:flex;padding:0}
+.person-tab{flex:1;padding:9px 4px;font-size:11px;font-weight:800;color:#7744aa;cursor:pointer;text-align:center;border-bottom:3px solid transparent;white-space:nowrap;user-select:none;transition:all .15s}
+.person-tab:hover{color:#aa00ff;background:rgba(170,0,255,.08)}
+.person-tab.on{color:#aa00ff;border-bottom:3px solid #aa00ff;background:linear-gradient(180deg,rgba(170,0,255,.1),transparent)}
+.person-tab.running{color:#ff8800;border-bottom-color:#ff8800;background:linear-gradient(180deg,rgba(255,136,0,.1),transparent)}
+
+/* ── PROFILE TABS ── */
+.tabs{background:linear-gradient(90deg,#eef2ff,#f5eeff);border-bottom:1px solid #ccaaee;display:flex;overflow-x:auto;padding:0 5px}
+.tab{flex-shrink:0;padding:7px 9px;font-size:10px;font-weight:700;color:#6655cc;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;user-select:none;transition:all .15s}
+.tab:hover{color:#aa00ff}
+.tab.on{color:#aa00ff;border-bottom-color:#aa00ff}
+.tab.has{color:#0088cc}
+.tab.has.on{color:#007733;border-bottom-color:#00aa55}
+
+/* ── INDICATORS ── */
+.aind{margin:5px 12px;padding:5px 10px;border-radius:7px;background:linear-gradient(90deg,#e8fff0,#f0ffe8);border:1px solid #00cc66;font-size:9px;color:#007733;font-weight:700;text-align:center;display:none}
+.sind{margin:5px 12px;padding:5px 10px;border-radius:7px;background:linear-gradient(90deg,#fff0f2,#fff5f0);border:1px solid #ff3355;font-size:9px;color:#cc1133;font-weight:700;text-align:center;display:none}
+.panel{display:none}.panel.on{display:block}
+
+/* ── TOP BAR ── */
+.topbar{display:flex;align-items:center;gap:7px;padding:7px 12px;background:linear-gradient(90deg,#eef2ff,#f8eeff,#fff0f8);border-bottom:1px solid #ddaabb}
+.pname{flex:1;background:transparent;border:none;border-bottom:1.5px solid #ccaaff;color:#111133;font-size:11px;font-weight:700;outline:none;padding:2px 3px;transition:border-color .2s}
+.pname:focus{border-bottom-color:#aa00ff}
+.pname::placeholder{color:#9977cc;font-style:italic}
+.startbtn{padding:6px 13px;border:none;border-radius:7px;cursor:pointer;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;background:linear-gradient(135deg,#ff5500,#dd0066);color:#fff;box-shadow:0 2px 8px rgba(221,0,102,.35);transition:all .15s}
+.startbtn:hover{opacity:.9}
+.startbtn:active{transform:scale(.97)}
+.startbtn.run{background:linear-gradient(135deg,#ff3355,#cc1133);animation:rb 1.2s infinite}
+@keyframes rb{0%,100%{box-shadow:0 0 0 0 rgba(255,51,85,.5)}50%{box-shadow:0 0 0 6px rgba(255,51,85,0)}}
+
+/* ── SECTIONS ── */
+.sec{padding:7px 12px 0}
+.stl{font-size:8.5px;text-transform:uppercase;letter-spacing:1.2px;font-weight:800;margin-bottom:5px;background:linear-gradient(90deg,#aa00ff,#0055ee);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.stl span{font-size:7.5px;background:#e8f0ff;color:#3355cc;padding:1px 6px;border-radius:8px;margin-left:5px;font-weight:600;text-transform:none;-webkit-text-fill-color:#3355cc}
+.fg{padding:2px 0}
+.fg label{display:block;font-size:8px;color:#8877aa;margin-bottom:2px;text-transform:uppercase;letter-spacing:.3px}
+input[type=text],input[type=email],textarea{width:100%;background:#fff;border:1.5px solid #ddd0ee;border-radius:6px;color:#111133;font-size:11px;padding:5px 8px;outline:none;transition:border-color .18s}
+input:focus,textarea:focus{border-color:#aa00ff;box-shadow:0 0 0 2px rgba(170,0,255,.1)}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.div{height:1.5px;background:linear-gradient(90deg,transparent,#cc88ff,#88aaff,#88ffcc,transparent);margin:8px 12px 0;opacity:.7}
+
+/* ── PICKER BUTTON ── */
+.picker-btn{width:100%;background:#fff;border:1.5px solid #ddd0ee;border-radius:6px;color:#111133;font-size:11px;padding:5px 8px;outline:none;cursor:pointer;text-align:left;display:flex;justify-content:space-between;align-items:center;transition:all .18s;min-height:32px}
+.picker-btn:hover{border-color:#aa00ff;box-shadow:0 0 0 2px rgba(170,0,255,.08)}
+.picker-btn .pval{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px}
+.picker-btn .pval.placeholder{color:#9977bb;font-style:italic}
+.picker-btn .arr{color:#bb99cc;font-size:10px;margin-left:5px;flex-shrink:0}
+
+/* ── PICKER MODAL ── */
+.picker-overlay{display:none;position:fixed;inset:0;background:rgba(20,0,40,.55);z-index:1000;align-items:flex-end}
+.picker-overlay.open{display:flex}
+.picker-sheet{width:100%;max-height:75vh;background:#fff;border-radius:18px 18px 0 0;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 -6px 30px rgba(100,0,200,.2)}
+.picker-header{padding:10px 14px;background:linear-gradient(90deg,#f0eaff,#fde8f8);display:flex;align-items:center;gap:8px;border-bottom:1px solid #eeddff;flex-shrink:0}
+.picker-title{flex:1;font-size:12px;font-weight:700;color:#6600cc}
+.picker-close{background:linear-gradient(135deg,#ff3355,#cc1133);border:none;border-radius:5px;color:#fff;font-size:11px;font-weight:700;padding:4px 10px;cursor:pointer}
+.picker-search{padding:8px 12px;background:#faf8ff;border-bottom:1px solid #eeddff;flex-shrink:0}
+.picker-search input{width:100%;background:#fff;border:1.5px solid #ddccee;border-radius:7px;color:#111133;font-size:11px;padding:6px 10px;outline:none}
+.picker-search input:focus{border-color:#aa00ff}
+.picker-search input::placeholder{color:#bb99cc}
+.picker-list{overflow-y:auto;flex:1}
+.picker-item{display:flex;align-items:center;padding:11px 14px;border-bottom:1px solid #f5eeff;cursor:pointer;transition:background .1s;gap:10px}
+.picker-item:hover{background:linear-gradient(90deg,#f5eeff,#fff0fa)}
+.picker-item.selected{background:linear-gradient(90deg,#eeffee,#f0fff8)}
+.picker-item .radio{width:18px;height:18px;border-radius:50%;border:2px solid #ccbbdd;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.picker-item.selected .radio{border-color:#00cc66;background:#00cc66}
+.picker-item.selected .radio::after{content:'';width:7px;height:7px;border-radius:50%;background:#fff}
+.picker-item .label{font-size:11.5px;color:#334466;line-height:1.4}
+.picker-item.selected .label{color:#006633;font-weight:600}
+.picker-empty{padding:20px;text-align:center;color:#bb99cc;font-size:11px}
+
+/* ── TRAMITE CAT TABS ── */
+.tram-cat-tabs{display:flex;background:linear-gradient(90deg,#f0eaff,#fde8f8);border-bottom:2px solid #eeddff;padding:4px 8px;gap:4px;flex-shrink:0}
+.cat-tab{flex:1;padding:5px 2px;font-size:9px;font-weight:700;background:#fff;border:1px solid #ddccee;border-radius:6px;color:#7755aa;cursor:pointer;text-align:center;transition:all .15s;white-space:nowrap;overflow:hidden}
+.cat-tab:hover{border-color:#aa00ff;color:#6600cc}
+.cat-tab.cat-active{background:linear-gradient(135deg,#f0e0ff,#e0eeff);border-color:#aa00ff;color:#6600cc}
+
+/* ── ACCESO TOGGLE ── */
+.acg{display:flex;gap:6px;margin-top:5px}
+.acb{flex:1;padding:9px 3px 8px;border:2px solid #ddd0ee;border-radius:10px;background:#fff;color:#8877aa;font-size:10px;font-weight:700;cursor:pointer;text-align:center;transition:all .15s;line-height:1.4;user-select:none}
+.acb small{display:block;font-size:7.5px;font-weight:400;margin-top:2px;color:#aа99bb}
+.acb:hover{border-color:#aa00ff;box-shadow:0 2px 8px rgba(170,0,255,.12)}
+.acb.asin{border-color:#00cc66;background:linear-gradient(135deg,#efffee,#f5fff0);color:#007733;box-shadow:0 2px 8px rgba(0,204,102,.15)}
+.acb.asin small{color:#00aa44}
+.acb.acon{border-color:#3388ff;background:linear-gradient(135deg,#eef4ff,#f0eeff);color:#1144cc;box-shadow:0 2px 8px rgba(51,136,255,.15)}
+.acb.acon small{color:#2266dd}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px;vertical-align:middle}
+.sdot{background:radial-gradient(#44ff88,#00cc66)}.cdot{background:radial-gradient(#66aaff,#3388ff)}
+
+/* ── CON CLAVE SUB-PANEL ── */
+.ccpan{display:none;margin-top:6px;background:linear-gradient(135deg,#f5f0ff,#fff0f8);border:1px solid #ddaaee;border-radius:8px;padding:8px}
+.ccpan.vis{display:block}
+.psub{font-size:8px;color:#6600cc;text-transform:uppercase;letter-spacing:.5px;font-weight:700;margin-bottom:5px}
+.eidg{display:flex;gap:4px;margin-bottom:5px}
+.eb{flex:1;padding:6px 3px;border:1.5px solid #ddccee;border-radius:7px;background:#fff;color:#8877aa;font-size:8px;font-weight:700;cursor:pointer;text-align:center;transition:all .13s;user-select:none;line-height:1.3}
+.eb small{display:block;font-size:6.5px;color:#bb99cc;margin-top:1px}
+.eb:hover{border-color:#3388ff;box-shadow:0 1px 5px rgba(51,136,255,.15)}
+.eb.epin{border-color:#00cc66;background:linear-gradient(135deg,#efffee,#f0fff5);color:#007733}
+.eb.epin small{color:#00aa44}
+.eb.eperm{border-color:#ff8800;background:linear-gradient(135deg,#fff8ee,#fff5e8);color:#cc6600}
+.eb.eperm small{color:#dd7700}
+.eb.ecert{border-color:#cc0077;background:linear-gradient(135deg,#fff0f5,#fff0fb);color:#aa0066}
+.eb.ecert small{color:#cc0077}
+.csec{display:none;margin-top:5px}.csec.vis{display:block}
+.ctitle{font-size:8px;color:#cc0077;text-transform:uppercase;letter-spacing:.5px;font-weight:700;margin-bottom:3px}
+.cfield{width:100%;background:#fff0f8;border:1.5px solid #ffaad4;border-radius:6px;color:#aa0055;font-size:10.5px;padding:5px 8px;outline:none}
+.cfield:focus{border-color:#cc0077;box-shadow:0 0 0 2px rgba(204,0,119,.1)}
+.cfield::placeholder{color:#dd88aa;font-size:9px}
+.tipp{font-size:8.5px;margin-top:4px;line-height:1.5}
+.tipp.o{color:#ff8800}.tipp.b{color:#9999bb}
+
+/* ── STEP 2 BOX ── */
+.step2-box-class{margin-top:6px;border:1.5px solid #4488cc;border-radius:8px;padding:8px;background:linear-gradient(135deg,#eef4ff,#f0f8ff)}
+.delay-box-class{margin-top:6px;border:1.5px solid #9944cc;border-radius:8px;padding:8px;background:linear-gradient(135deg,#f5eeff,#f8f0ff)}
+
+/* ── SAVE BUTTON ── */
+.svbtn{display:block;width:calc(100% - 24px);margin:11px 12px 0;padding:10px;border:none;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;background:linear-gradient(135deg,#ff5500 0%,#cc0077 40%,#7700ee 80%,#1a44dd 100%);color:#fff;box-shadow:0 3px 14px rgba(170,0,119,.4);transition:all .2s;letter-spacing:.3px}
+.svbtn:hover{opacity:.92;box-shadow:0 5px 20px rgba(170,0,119,.5)}.svbtn:active{transform:scale(.98)}
+.toast{display:none;margin:7px 12px 0;background:linear-gradient(135deg,#00cc66,#00aa44);color:#fff;font-size:11px;font-weight:700;padding:7px 12px;border-radius:7px;text-align:center}
+
+/* ── CALENDAR ── */
+.cal-overlay{display:none;position:fixed;inset:0;background:rgba(20,0,40,.55);z-index:2000;align-items:center;justify-content:center}
+.cal-overlay.open{display:flex}
+.cal-sheet{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 8px 40px rgba(100,0,200,.3);min-width:300px}
+.cal-header{padding:10px 14px;background:linear-gradient(90deg,#f0eaff,#fde8f8);display:flex;align-items:center;gap:8px;border-bottom:1px solid #eeddff}
+.cal-title{flex:1;font-size:12px;font-weight:700;color:#6600cc}
+.cal-close{background:linear-gradient(135deg,#ff3355,#cc1133);border:none;border-radius:5px;color:#fff;font-size:11px;font-weight:700;padding:4px 10px;cursor:pointer}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#faf8ff}
+.cal-nav button{background:#fff;border:1.5px solid #ddccee;border-radius:6px;color:#6600cc;font-size:12px;padding:4px 10px;cursor:pointer;transition:all .15s}
+.cal-nav button:hover{border-color:#aa00ff;background:#f5eeff}
+.cal-month{font-size:12px;font-weight:700;background:linear-gradient(90deg,#6600cc,#cc0077);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:8px 10px}
+.cal-day-name{text-align:center;font-size:8.5px;color:#aa88cc;font-weight:700;padding:4px 0}
+.cal-day{text-align:center;font-size:11px;padding:7px 3px;border-radius:6px;cursor:pointer;color:#334477;transition:all .12s;user-select:none}
+.cal-day:hover:not(.empty):not(.disabled){background:linear-gradient(135deg,#f0e8ff,#ffe8f5)}
+.cal-day.empty{cursor:default}
+.cal-day.disabled{color:#ccbbdd;cursor:default}
+.cal-day.in-range{background:linear-gradient(135deg,#eef4ff,#f5eeff);color:#4422aa}
+.cal-day.range-start,.cal-day.range-end{background:linear-gradient(135deg,#aa00ff,#ff0077);color:#fff;font-weight:700}
+.cal-day.today{border:1.5px solid #aa00ff}
+.cal-range-info{padding:6px 12px 10px;display:flex;gap:8px;font-size:9px;color:#9999bb}
+.cal-range-badge{flex:1;background:#faf8ff;border-radius:6px;padding:5px 8px;border:1px solid #ddccee}
+.cal-range-badge span{display:block;font-size:10px;color:#334466;font-weight:600;margin-top:2px}
+.cal-range-badge.active{border-color:#aa00ff;background:#f5eeff}
+.cal-range-badge.active span{color:#6600cc}
+.cal-done{display:block;margin:0 10px 10px;padding:9px;background:linear-gradient(135deg,#ff5500,#cc0077,#7700ee);border:none;border-radius:8px;color:#fff;font-size:11px;font-weight:700;cursor:pointer;width:calc(100% - 20px);box-shadow:0 2px 10px rgba(170,0,119,.3)}
+.cal-input-btn{width:100%;background:#fff;border:1.5px solid #ddd0ee;border-radius:6px;color:#111133;font-size:10.5px;padding:5px 8px;outline:none;cursor:pointer;text-align:left;display:flex;justify-content:space-between;align-items:center;transition:all .18s;min-height:32px;gap:5px}
+.cal-input-btn:hover{border-color:#aa00ff;box-shadow:0 0 0 2px rgba(170,0,255,.08)}
+.cal-input-btn .cv{flex:1;font-size:10px}
+.cal-input-btn .cv.ph{color:#9977bb;font-style:italic}
+.cal-input-btn .ci{color:#bb99cc;font-size:12px}
+
+
+
+/* ── PICKER ADD PANEL ── */
+.picker-add-btn{background:linear-gradient(135deg,#e8fff0,#f0ffe8);border:1px solid #00cc66;border-radius:6px;color:#007733;font-size:9.5px;font-weight:700;padding:4px 10px;cursor:pointer;white-space:nowrap}
+.picker-add-panel{display:none;padding:10px 12px;background:linear-gradient(90deg,#f0fff5,#eeffee);border-bottom:1px solid #cceecc;flex-shrink:0}
+.picker-add-panel.eml-mode{background:linear-gradient(90deg,#f0f4ff,#eef0ff);border-bottom-color:#aaaaee}
+.picker-add-panel.open{display:flex;gap:6px;align-items:center}
+.picker-add-panel input{flex:1;background:#fff;border:1.5px solid #00cc66;border-radius:6px;color:#111133;font-size:11px;padding:6px 9px;outline:none}
+.picker-add-panel.eml-mode input{border-color:#3388ff}
+.picker-add-panel input::placeholder{color:#66aa66;font-size:9.5px}
+.picker-add-panel.eml-mode input::placeholder{color:#4466aa}
+.picker-add-submit{padding:6px 11px;border:none;border-radius:6px;background:linear-gradient(135deg,#00cc66,#00aa44);color:#fff;font-size:10px;font-weight:800;cursor:pointer}
+.picker-add-panel.eml-mode .picker-add-submit{background:linear-gradient(135deg,#3388ff,#1155dd)}
+.picker-add-cancel{padding:5px 8px;border:none;border-radius:6px;background:#ffe8ee;color:#cc1133;font-size:10px;font-weight:700;cursor:pointer}
+.picker-remove-btn{margin-left:auto;flex-shrink:0;background:transparent;border:1px solid #ffbbcc;border-radius:5px;color:#ff4466;font-size:11px;padding:2px 6px;cursor:pointer;line-height:1}
+.picker-remove-btn:hover{background:#fff0f4;border-color:#ff3355}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <button class="clearcookiebtn" id="clearCookiesBtn" title="Main cookies clear karo aur page reload karo">🍪 Clear Cookies</button>
+  <h1><span class="flag-es">🇪🇸</span>Cita Bot v3.0 — Policía · Extranjería · Regularización</h1>
+  <p>8 Perfiles — 4 Persons (Fahad·Tayyab·Adnan·Waqar) × 8 Profiles Each — Siguiente Delay Settings</p>
+  <div class="badges">
+    <span class="bdg bg">🚔 Policía</span><span class="bdg bb">🏛️ Extranjería</span>
+    <span class="bdg bp">📜 Regular.</span><span class="bdg bo">✓ Captcha</span>
+    <span class="bdg br">✓ Libre+SÍ</span>
+  </div>
+</div>
+
+<!-- Proxy (Oxylabs) -->
+<div id="proxySection" style="margin:8px 6px;border:1.5px solid #00994d;border-radius:8px;padding:8px 10px;background:linear-gradient(135deg,#e8fff2,#f0fff8)">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+    <div style="font-weight:700;font-size:12px;color:#006633">🌐 Proxy (Oxylabs) — auto rotate</div>
+    <label style="font-size:11px;font-weight:700;color:#006633"><input type="checkbox" id="pxEnabled"> ON</label>
+  </div>
+  <div style="font-size:10px;color:#555;margin-bottom:4px">Har line: <b>host:port:user:pass</b>. Error/IP-block par agli proxy chalti hai. Username mein <b>{rand}</b> likho to har rotation par nayi session/IP.</div>
+  <label style="display:block;font-size:10px;font-weight:700;color:#006633;margin-bottom:4px"><input type="checkbox" id="pxSplit" checked> Refresh IP alag / Booking IP alag (office open par nayi IP, restart par wapas refresh IP)</label>
+  <label style="display:block;font-size:10px;font-weight:700;color:#006633;margin-bottom:4px">Reload proxy # (list mein kaun si line, 1 = pehli; Decodo bundle ki lines list ke baad ginti hain): <input type="number" id="pxReloadNum" min="1" value="1" style="width:56px;font-size:10px"> — NIE page reload ke liye. Booking IP office-open par connect hoti hai, SAME IP 5 baar use hoti hai, phir nayi IP; 5x use wali IPs reload/'too many requests' ke liye use hoti hain</label>
+  <textarea id="pxList" rows="4" style="width:100%;box-sizing:border-box;font-size:10px;font-family:monospace" placeholder="pr.oxylabs.io:7777:customer-USER-cc-ES-sessid-{rand}-sesstime-10:PASSWORD"></textarea>
+  <label style="display:none;font-size:10px;font-weight:700;color:#006633;margin-top:5px"><input type="checkbox" id="pxBundle" checked> ➕ Decodo bundle (proxies_decodo.txt) — upar ki list ke BAAD judti hai</label>
+  <div id="pxBundleInfo" style="font-size:10px;color:#555;margin:1px 0 0 18px;word-break:break-word"></div>
+  <div style="display:flex;gap:6px;margin-top:5px">
+    <button id="pxSave" style="flex:1;padding:5px;font-size:10px;font-weight:700;border:1px solid #00994d;border-radius:6px;background:#fff;color:#006633;cursor:pointer">💾 Save proxy</button>
+    <button id="pxRotate" style="flex:1;padding:5px;font-size:10px;font-weight:700;border:1px solid #cc6600;border-radius:6px;background:#fff;color:#cc6600;cursor:pointer">🔄 Rotate now</button>
+  </div>
+  <div style="display:flex;gap:6px;margin-top:5px;align-items:center">
+    <select id="pxTestScope" style="flex:1;min-width:0;font-size:10px"><option value="list">Upar ki list (pehli N)</option><option value="all">Sab mein se random</option></select>
+    <input type="number" id="pxTestN" min="1" max="40" value="20" style="width:42px;font-size:10px" title="kitni proxies test karni hain (max 40)">
+    <button id="pxTest" style="flex:1;padding:5px;font-size:10px;font-weight:700;border:1px solid #0044aa;border-radius:6px;background:#fff;color:#0044aa;cursor:pointer">🧪 Test</button>
+  </div>
+  <div style="font-size:9px;color:#777;margin-top:2px">Test sirf tab chalta hai jab bot band ho (profile STOP). Har proxy browser mein lagti hai → exit IP + ICP site check; khatam hone par asli proxy wapas lag jati hai.</div>
+  <div id="pxTestOut" style="font-size:10px;margin-top:3px;color:#222;word-break:break-word"></div>
+  <div id="pxStatus" style="font-size:10px;margin-top:5px;color:#0044aa;word-break:break-word">Status: —</div>
+</div>
+
+<!-- 2-Mobile Relay (Termux) -->
+<div id="relaySection" style="margin:8px 6px;border:1.5px solid #8800cc;border-radius:8px;padding:8px 10px;background:linear-gradient(135deg,#f6e8ff,#faf0ff)">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+    <div style="font-weight:700;font-size:12px;color:#6600aa">📡 Mobile Relay (Termux) — R + W + M</div>
+    <label style="font-size:11px;font-weight:700;color:#6600aa"><input type="checkbox" id="rlEnabled"> ON</label>
+  </div>
+  <div style="font-size:10px;color:#555;margin-bottom:4px"><b>R</b> = reload mobile (NIE page par refresh, Con Cl@ve ke baad office open dikhte hi W + M ko foran signal). <b>W</b> = waiter mobile (data bhar k ruka, signal par Aceptar). <b>M</b> = doosra waiter (W ka sara data khud copy, W START => M usi provincia / tramite ka ALAG NIE wala profile khud chalata hai; R ka signal W aur M dono ko). Data sirf W par bharo.</div>
+  <select id="rlRole" style="width:100%;box-sizing:border-box;font-size:11px;margin-bottom:4px">
+    <option value="">— role chuno —</option>
+    <option value="R">R — Reload mobile</option>
+    <option value="W">W — Waiter mobile</option>
+    <option value="M">M — Doosra waiter (booking) mobile</option>
+  </select>
+  <input id="rlUrl" type="text" placeholder="http://127.0.0.1:8787 (Termux wale mobile par) / http://192.168.x.x:8787 ya https://xxxx.trycloudflare.com (dusre par)" style="width:100%;box-sizing:border-box;font-size:10px;margin-bottom:4px">
+  <input id="rlToken" type="text" placeholder="token (teeno mobile par same — Auto-connect / internet ke liye 8+ akshar)" style="width:100%;box-sizing:border-box;font-size:10px">
+  <label style="display:block;font-size:10.5px;font-weight:700;color:#006644;margin-top:4px" title="R par 'bash start_relay_net.sh 8787 TOKEN' chalao. W / M ko URL khud milega: Wi-Fi par seedha raasta khula ho to wo, warna internet (Cloudflare). URL khali chhod sakte ho."><input type="checkbox" id="rlAuto"> 🔄 Auto-connect (hamesha juda — Wi-Fi ya internet, URL khud)</label>
+  <div style="display:flex;gap:6px;margin-top:5px">
+    <button id="rlSave" style="flex:1;padding:5px;font-size:10px;font-weight:700;border:1px solid #8800cc;border-radius:6px;background:#fff;color:#6600aa;cursor:pointer">💾 Save relay</button>
+    <button id="rlTest" style="flex:1;padding:5px;font-size:10px;font-weight:700;border:1px solid #cc6600;border-radius:6px;background:#fff;color:#cc6600;cursor:pointer">🔌 Test</button>
+    <button id="rlScan" style="flex:1;padding:5px;font-size:10px;font-weight:700;border:1px solid #0077aa;border-radius:6px;background:#fff;color:#0077aa;cursor:pointer" title="Termux mobile ka IP badal gaya ho to usi Wi-Fi par relay khud dhoond ke URL theek kar deta hai">🔍 Relay dhoondo</button>
+  </div>
+  <button id="rlMPull" style="display:none;width:100%;margin-top:5px;padding:7px;font-size:11px;font-weight:800;border:1.5px solid #007744;border-radius:6px;background:#e8fff2;color:#006633;cursor:pointer" title="W ke sab profiles (Fahad / Tayyab / Adnan / Waqar) usi naam aur number par M mein save">📥 W ka data lo (sab profiles)</button>
+  <div id="rlMPullMsg" style="display:none;font-size:10.5px;font-weight:700;margin-top:4px;word-break:break-word"></div>
+  <div id="rlMData" style="display:none;font-size:10px;margin-top:5px;color:#004466;white-space:pre-line;word-break:break-word"></div>
+  <div id="rlStatus" style="font-size:10px;margin-top:5px;color:#6600aa;word-break:break-word">Status: —</div>
+  <div id="rmShow" style="font-size:10px;margin-top:5px;color:#6600aa;word-break:break-word">R reload seconds: —</div>
+  <button id="rmReset" style="width:100%;margin-top:4px;padding:4px;font-size:10px;font-weight:700;border:1px solid #888;border-radius:6px;background:#fff;color:#444;cursor:pointer">♻️ R ke reload seconds default par (seekha hua saaf)</button>
+  <div id="cfShow" style="font-size:10px;margin-top:5px;color:#aa0000;word-break:break-word">🔒 Laal page (cert error): abhi tak koi nahi aaya</div>
+</div>
+
+<!-- Telegram booking details -->
+<div id="waSection" style="margin:8px 6px;border:1.5px solid #229ed9;border-radius:8px;padding:8px 10px;background:linear-gradient(135deg,#e8f6fd,#f4fbff)">
+  <div style="font-weight:700;font-size:12px;color:#1a7aa8;margin-bottom:4px">📨 Telegram — booking details</div>
+  <div style="font-size:10px;color:#555;margin-bottom:4px">Cita confirm / already-booked hote hi details Telegram bot par jati hain. Bot ko Telegram mein ek dafa /start bhejo; Chat ID khali ho to bot khud dhoond leta hai.</div>
+  <label style="display:block;font-size:11px;font-weight:700;color:#1a7aa8;margin-bottom:4px"><input type="checkbox" id="tgEnabled"> Telegram ON (details + screenshot bhejta hai)</label>
+  <input id="tgToken" type="text" placeholder="Bot token" style="width:100%;box-sizing:border-box;font-size:10px;margin-bottom:4px">
+  <input id="tgChat" type="text" placeholder="Chat ID (khali = auto)" style="width:100%;box-sizing:border-box;font-size:11px">
+  <div style="display:flex;gap:6px;margin-top:5px">
+    <button id="waSave" style="flex:1;padding:5px;font-size:10px;font-weight:700;border:1px solid #229ed9;border-radius:6px;background:#fff;color:#1a7aa8;cursor:pointer">💾 Save</button>
+    <button id="waTest" style="flex:1;padding:5px;font-size:10px;font-weight:700;border:1px solid #cc6600;border-radius:6px;background:#fff;color:#cc6600;cursor:pointer">📨 Test message</button>
+  </div>
+  <button id="waResetDone" style="width:100%;margin-top:5px;padding:5px;font-size:10px;font-weight:700;border:1px solid #888;border-radius:6px;background:#fff;color:#444;cursor:pointer">♻️ Done-NIE list reset (booked profiles dobara use hon)</button>
+  <div id="waStatus" style="font-size:10px;margin-top:5px;color:#1a7aa8">—</div>
+</div>
+
+<div style="margin:8px 6px"><button id="shotTest" style="width:100%;padding:8px;font-size:12px;font-weight:700;border:1.5px solid #006633;border-radius:8px;background:#fff;color:#006633">📸 Test Screenshot (Downloads mein save)</button><div id="shotTestSt" style="font-size:10px;margin-top:4px;color:#006633;word-break:break-word"></div></div>
+<!-- PKT Reload Seconds -->
+<div id="pktSecondsSection" style="margin:8px 6px;border:1.5px solid #0066cc;border-radius:8px;padding:8px 10px;background:linear-gradient(135deg,#e8f4ff,#f0f8ff)">
+  <div style="font-weight:700;font-size:12px;color:#0044aa;margin-bottom:6px">⏱ PKT Reload Seconds</div>
+  <div style="font-size:11px;color:#555;margin-bottom:6px">Jin seconds pe reload ho (comma separated, 0–59)</div>
+  <div style="display:flex;gap:6px;align-items:center">
+    <input id="pktSecondsInput" type="text" placeholder="3,5,12,15,18,22,41,47,57"
+      style="flex:1;padding:5px 8px;border:1.5px solid #99bbdd;border-radius:6px;font-size:12px;font-family:monospace">
+    <button id="pktSecondsSave" style="padding:5px 10px;background:#0066cc;color:#fff;border:none;border-radius:6px;font-size:12px;cursor:pointer;white-space:nowrap">💾 Save</button>
+    <button id="pktSecondsReset" style="padding:5px 8px;background:#888;color:#fff;border:none;border-radius:6px;font-size:12px;cursor:pointer">↺</button>
+  </div>
+  <div id="pktSecondsCurrent" style="margin-top:5px;font-size:11px;color:#0055aa;font-family:monospace"></div>
+</div>
+
+<!-- Step7 Oficina Auto Reload Toggle -->
+<div id="ofReloadSection" style="margin:8px 6px;border:1.5px solid #7700cc;border-radius:8px;padding:8px 10px;background:linear-gradient(135deg,#f5eaff,#faf0ff)">
+  <div style="font-weight:700;font-size:12px;color:#5500aa;margin-bottom:6px">🏢 Step7 Oficina — Auto Reload</div>
+  <div style="font-size:11px;color:#555;margin-bottom:6px">ON = khud reload karke prefer oficina dhoondega. OFF = khud reload nahi karega, "Reload Now" se manually reload karo — prefer oficina select + continue phir bhi automatic hoga.</div>
+  <div style="display:flex;gap:6px;align-items:center">
+    <button id="ofReloadToggle" style="flex:1;padding:7px 8px;border:none;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap">…</button>
+    <button id="ofReloadNowBtn" style="padding:7px 10px;background:#7700cc;color:#fff;border:none;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap">🔄 Reload Now</button>
+  </div>
+  <div id="ofReloadStatus" style="margin-top:5px;font-size:10.5px;color:#6600aa"></div>
+</div>
+
+<!-- acVerificarCita Auto-Confirm Toggle -->
+<div id="confirmCitaSection" style="margin:8px 6px;border:1.5px solid #007744;border-radius:8px;padding:8px 10px;background:linear-gradient(135deg,#eafff3,#f0fff7)">
+  <div style="font-weight:700;font-size:12px;color:#005533;margin-bottom:6px">✅ Verificar Cita — Auto-Confirmar</div>
+  <div style="font-size:11px;color:#555;margin-bottom:6px">Checkbox "Estoy conforme..." hamesha khud tick hota hai, aur "CITA CONFIRMADA" screen aate hi screenshot + "Cita Booked" notification hamesha jayega (chahe manually confirm karein ya auto). ON = CONFIRMAR button bhi khud click hoga. OFF = sirf checkbox tick hoga, CONFIRMAR aap khud dabayen.</div>
+  <button id="confirmCitaToggle" style="width:100%;padding:7px 8px;border:none;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap">…</button>
+  <div id="confirmCitaStatus" style="margin-top:5px;font-size:10.5px;color:#006644"></div>
+</div>
+
+<!-- Time-of-Day Preference Toggles -->
+<div id="timePrefSection" style="margin:8px 6px;border:1.5px solid #cc7700;border-radius:8px;padding:8px 10px;background:linear-gradient(135deg,#fff6ea,#fffaf0)">
+  <div style="font-weight:700;font-size:12px;color:#995500;margin-bottom:6px">⏰ Time Preference — Slot Time Filter</div>
+  <div style="font-size:11px;color:#555;margin-bottom:6px">Jo bhi ON karo, bot sirf uss window ke andar wali date/LIBRE time hi pick karega. Koi bhi ON na ho to bot kisi bhi time ko pick kar lega (jaisa pehle tha).</div>
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <button id="timeMorningToggle" style="padding:7px 8px;border:none;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap">…</button>
+    <button id="timeEveningToggle" style="padding:7px 8px;border:none;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap">…</button>
+    <button id="timeNightToggle" style="padding:7px 8px;border:none;border-radius:6px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap">…</button>
+  </div>
+  <div id="timePrefStatus" style="margin-top:5px;font-size:10.5px;color:#996600"></div>
+</div>
+
+
+<!-- Person tabs -->
+<div class="person-tabs" id="personTabs">
+  <div class="person-tab on" data-person="0">👤 Fahad</div>
+  <div class="person-tab" data-person="1">👤 Tayyab</div>
+  <div class="person-tab" data-person="2">👤 Adnan</div>
+  <div class="person-tab" data-person="3">👤 Waqar</div>
+</div>
+<!-- Sub-profile tabs (P1–P8 within the selected person) -->
+<div class="tabs" id="tabs">
+  <div class="tab on" data-p="0">📋 P1</div>
+  <div class="tab" data-p="1">📋 P2</div>
+  <div class="tab" data-p="2">📋 P3</div>
+  <div class="tab" data-p="3">📋 P4</div>
+  <div class="tab" data-p="4">📋 P5</div>
+  <div class="tab" data-p="5">📋 P6</div>
+  <div class="tab" data-p="6">📋 P7</div>
+  <div class="tab" data-p="7">📋 P8</div>
+</div>
+<div class="aind" id="aind"></div>
+<div class="sind" id="sind"></div>
+<div id="panels"></div>
+
+<!-- Picker Modal -->
+<div class="picker-overlay" id="pickerOverlay">
+  <div class="picker-sheet">
+    <div class="picker-header">
+      <div class="picker-title" id="pickerTitle">Selecciona</div>
+      <button class="picker-add-btn" id="pickerAddBtn" style="display:none">➕ Add</button>
+      <button class="picker-close" id="pickerClose">✕ Cerrar</button>
+    </div>
+    <div class="picker-add-panel" id="pickerAddPanel">
+      <input type="text" id="pickerAddInput" placeholder="Naya number yahan likho..."/>
+      <button class="picker-add-submit" id="pickerAddSubmit">✓ Add</button>
+      <button class="picker-add-cancel" id="pickerAddCancel">✕</button>
+    </div>
+    <div class="tram-cat-tabs" id="tramCatTabs" style="display:none">
+      <button class="cat-tab cat-active" id="catTab_policia">🚔 Policía</button>
+      <button class="cat-tab" id="catTab_extranjeria">🏛️ Extranjería</button>
+      <button class="cat-tab" id="catTab_regularizacion">📜 Regular.</button>
+    </div>
+    <div class="picker-search">
+      <input type="text" id="pickerSearch" placeholder="🔍 Buscar..."/>
+    </div>
+    <div class="picker-list" id="pickerList"></div>
+  </div>
+</div>
+
+
+<button class="svbtn" id="svbtn">💾 Guardar Todos los Perfiles</button>
+<div class="toast" id="toast"></div>
+
+<!-- Calendar Modal -->
+<div class="cal-overlay" id="calOverlay">
+  <div class="cal-sheet">
+    <div class="cal-header">
+      <div class="cal-title" id="calTitle">📅 Selecciona Rango de Fechas</div>
+      <button class="cal-close" id="calClose">✕</button>
+    </div>
+    <div class="cal-nav">
+      <button id="calPrev">◀</button>
+      <span class="cal-month" id="calMonth"></span>
+      <button id="calNext">▶</button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-range-info">
+      <div class="cal-range-badge" id="calStartBadge">Inicio<span id="calStartVal">—</span></div>
+      <div class="cal-range-badge" id="calEndBadge">Fin<span id="calEndVal">—</span></div>
+    </div>
+    <button class="cal-done" id="calDone">✓ Confirmar Fechas</button>
+  </div>
+</div>
+<script src="popup.js"></script>
+<script src="proxy_ui.js"></script>
+<script src="relay_ui.js"></script>
+
+
+
+
+</body>
+</html>
