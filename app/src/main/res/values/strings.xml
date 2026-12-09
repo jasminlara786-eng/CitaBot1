@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cita Bot</string>
+    <string name="nav_panel">Panel</string>
+    <string name="nav_profiles">Perfiles</string>
+    <string name="nav_browser">Bot Web</string>
+    <string name="nav_proxy">Proxy</string>
+    <string name="nav_relay">Relay &amp; Ajustes</string>
+    <string name="btn_start">INICIAR BOT</string>
+    <string name="btn_stop">DETENER BOT</string>
+    <string name="btn_save_all">GUARDAR TODOS LOS PERFILES</string>
+    <string name="btn_clear_cookies">Borrar Cookies</string>
+    <string name="btn_test_shot">Test Captura</string>
+    <string name="btn_reset_nies">Reiniciar NIEs Hechos</string>
+    <string name="status_running">BOT ACTIVO</string>
+    <string name="status_stopped">DETENIDO</string>
+    <string name="ssl_warning_title">Advertencia de Certificado SSL</string>
+    <string name="ssl_warning_body">El sitio presenta un error de certificado SSL. Solo continúe si confía en la conexión.</string>
+    <string name="ssl_proceed">Continuar</string>
+    <string name="ssl_cancel">Cancelar</string>
+    <string name="notif_channel_alerts">Alertas de Cita</string>
+    <string name="notif_channel_confirmed">Citas Confirmadas</string>
+</resources>
