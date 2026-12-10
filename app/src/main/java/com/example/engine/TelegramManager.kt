@@ -55,7 +55,7 @@ class TelegramManager(
     }
 
     private fun madridNow(): String {
-        val sdf = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("es", "ES"))
+        val sdf = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US)
         sdf.timeZone = TimeZone.getTimeZone("Europe/Madrid")
         return sdf.format(Date())
     }
@@ -65,12 +65,12 @@ class TelegramManager(
 
     private fun vHtml(s: String): String {
         val clean = s.replace(Regex("\\s+"), " ").trim()
-        return if (clean.isNotEmpty()) esc(clean) else "<i>no detectado</i>"
+        return if (clean.isNotEmpty()) esc(clean) else "<i>not detected</i>"
     }
 
     private fun codeHtml(s: String): String {
         val clean = s.trim()
-        return if (clean.isNotEmpty()) "<code>${esc(clean)}</code>" else "<i>no detectado</i>"
+        return if (clean.isNotEmpty()) "<code>${esc(clean)}</code>" else "<i>not detected</i>"
     }
 
     fun buildCitaHtml(d: CitaDetails, isTest: Boolean = false): String {
@@ -79,40 +79,40 @@ class TelegramManager(
         out += "🇪🇸 <b>CITA JUSTIFICATION</b>"
         out += sep
         out += ""
-        out += if (isTest) "🧪 <b>MENSAJE DE PRUEBA</b>" else "🟢 ✅ <b>CITA CONFIRMADA</b>"
+        out += if (isTest) "🧪 <b>TEST MESSAGE</b>" else "🟢 ✅ <b>APPOINTMENT CONFIRMED</b>"
         out += if (isTest) "🔔 <b>TEST NOTIFICATION</b>" else "🎉 <b>APPOINTMENT SUCCESSFULLY BOOKED</b>"
         out += ""
-        out += "🔷 📋 <b>INFORMACIÓN DEL TRÁMITE</b>"
+        out += "🔷 📋 <b>PROCEDURE DETAILS</b>"
         out += sep
-        out += "🔹 Trámite: ${vHtml(d.tramite)}"
-        out += "🔹 Provincia: ${vHtml(d.provincia)}"
+        out += "🔹 Procedure: ${vHtml(d.tramite)}"
+        out += "🔹 Province: ${vHtml(d.provincia)}"
         out += ""
-        out += "🟨 🎫 <b>JUSTIFICANTE DE CITA</b>"
+        out += "🟨 🎫 <b>APPOINTMENT RECEIPT</b>"
         out += sep
-        out += "🔖 Número: ${codeHtml(d.justificante)}"
-        out += "📅 Fecha de confirmación: ${vHtml(d.fechaConfirmacion.ifBlank { madridNow() })}"
+        out += "🔖 Reference: ${codeHtml(d.justificante)}"
+        out += "📅 Confirmation Date: ${vHtml(d.fechaConfirmacion.ifBlank { madridNow() })}"
         out += ""
-        out += "🟪 👤 <b>DATOS COMPLETOS DEL TITULAR</b>"
+        out += "🟪 👤 <b>APPLICANT DETAILS</b>"
         out += sep
-        out += "👤 Nombre completo: ${vHtml(d.nombre)}"
-        if (d.presentador.isNotBlank()) out += "🧾 Presentador: ${vHtml(d.presentador)}"
+        out += "👤 Full Name: ${vHtml(d.nombre)}"
+        if (d.presentador.isNotBlank()) out += "🧾 Presenter: ${vHtml(d.presentador)}"
         out += "🪪 NIE: ${codeHtml(d.nie)}"
-        out += "📞 Teléfono: ${vHtml(d.telefono)}"
-        out += "📧 Correo electrónico: ${vHtml(d.email)}"
+        out += "📞 Phone: ${vHtml(d.telefono)}"
+        out += "📧 Email: ${vHtml(d.email)}"
         out += ""
-        out += "🟦 📍 <b>DATOS DE LA OFICINA</b>"
+        out += "🟦 📍 <b>OFFICE DETAILS</b>"
         out += sep
-        out += "📍 Dirección: ${vHtml(d.direccion)}"
-        out += "🌍 Provincia: ${vHtml(d.provincia)}"
-        if (d.mesa.isNotBlank()) out += "🪑 Mesa: ${vHtml(d.mesa)}"
+        out += "📍 Address: ${vHtml(d.direccion)}"
+        out += "🌍 Province: ${vHtml(d.provincia)}"
+        if (d.mesa.isNotBlank()) out += "🪑 Desk: ${vHtml(d.mesa)}"
         out += ""
-        out += "🟩 📅 <b>FECHA Y HORA DE LA CITA</b>"
+        out += "🟩 📅 <b>APPOINTMENT DATE &amp; TIME</b>"
         out += sep
-        out += "📆 Fecha: <b>${vHtml(d.fecha)}</b>"
-        out += "⏰ Hora: <b>${vHtml(d.hora)}</b>"
+        out += "📆 Date: <b>${vHtml(d.fecha)}</b>"
+        out += "⏰ Time: <b>${vHtml(d.hora)}</b>"
         out += ""
         out += sep
-        out += "🎯 <b>ESTADO: ${if (isTest) "🧪 PRUEBA" else "✅ CONFIRMADA"}</b>"
+        out += "🎯 <b>STATUS: ${if (isTest) "🧪 TEST" else "✅ CONFIRMED"}</b>"
         out += ""
         out += "<blockquote>🤖 <b>CITA JUSTIFICATION</b>\n🇪🇸 SPAIN AUTOMATED MONITORING SYSTEM\n⚡ INSTANT TELEGRAM NOTIFICATIONS</blockquote>"
         return out.joinToString("\n")
@@ -170,7 +170,7 @@ class TelegramManager(
 
         fun valText(v: String): Pair<String, Boolean> {
             val t = v.replace(Regex("\\s+"), " ").trim()
-            return if (t.isNotEmpty()) t to false else "no detectado" to true
+            return if (t.isNotEmpty()) t to false else "not detected" to true
         }
 
         val normPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.SANS_SERIF }
@@ -211,20 +211,20 @@ class TelegramManager(
         // 3) Fecha confirmacion
         normPaint.textSize = 26f
         normPaint.color = wht
-        g.drawText("Fecha de confirmación:", 685f, 642f, normPaint)
+        g.drawText("Confirmation Date:", 685f, 642f, normPaint)
         put(d.fechaConfirmacion.ifBlank { madridNow() }, 685f, 694f, 280f, 52f, true, yel)
 
-        // 4) Titular
+        // 4) Applicant
         put(d.nombre, 375f, 836f, 337f, 32f, true, yel)
         put(d.nie, 375f, 877f, 337f, 32f, true, yel)
         put(d.telefono, 375f, 918f, 337f, 32f, true, yel)
         put(d.email, 375f, 959f, 337f, 32f, true, yel)
 
-        // 5) Oficina + Mesa + Direccion
+        // 5) Office + Desk + Address
         put(d.provincia, 278f, 1093f, 438f, 32f, true, yel)
         normPaint.textSize = 28f
         normPaint.color = wht
-        val mLbl = "Mesa:"
+        val mLbl = "Desk:"
         val mLx = 430f
         val mlw = normPaint.measureText(mLbl)
         g.drawText(mLbl, mLx, 1093f, normPaint)
@@ -232,7 +232,7 @@ class TelegramManager(
 
         val bulletPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = wht }
         g.drawCircle(72f, 1122f, 6f, bulletPaint)
-        g.drawText("Dirección:", 106f, 1133f, normPaint)
+        g.drawText("Address:", 106f, 1133f, normPaint)
         val (dirTxt, dirMiss) = valText(d.direccion)
         val dirWrapped = if (dirMiss) (30f to listOf(dirTxt)) else (wrapLines(boldPaint, dirTxt, 438f, 30f, 20f) ?: return null)
         boldPaint.textSize = dirWrapped.first
@@ -305,8 +305,8 @@ class TelegramManager(
         g.drawText("CITA JUSTIFICATION", 72f, 104f, titlePaint)
 
         // Hero
-        g.drawText(if (isTest) "PRUEBA DE NOTIFICACIÓN" else "CITA CONFIRMADA", 60f, 248f, greenPaint)
-        g.drawText("CITA PREVIA EXTRANJERÍA · ESPAÑA", 60f, 298f, accentPaint.apply { textSize = 30f })
+        g.drawText(if (isTest) "NOTIFICATION TEST" else "APPOINTMENT CONFIRMED", 60f, 248f, greenPaint)
+        g.drawText("SPAIN IMMIGRATION APPOINTMENT · CITA PREVIA", 60f, 298f, accentPaint.apply { textSize = 28f })
 
         fun drawSection(top: Float, bottom: Float, heading: String, rows: List<Pair<String, String>>) {
             val rect = RectF(40f, top, w - 40f, bottom)
@@ -316,7 +316,7 @@ class TelegramManager(
             var y = top + 102f
             rows.forEach { (k, v) ->
                 g.drawText(k, 72f, y, labelPaint)
-                val cleanV = v.ifBlank { "no detectado" }
+                val cleanV = v.ifBlank { "not detected" }
                 val layout = StaticLayout.Builder.obtain(
                     cleanV, 0, cleanV.length,
                     valuePaint.apply { color = if (v.isBlank()) Color.parseColor("#8A97B5") else Color.parseColor("#FFD21F") },
@@ -330,28 +330,28 @@ class TelegramManager(
             }
         }
 
-        drawSection(340f, 520f, "INFORMACIÓN DEL TRÁMITE", listOf(
-            "Trámite:" to d.tramite,
-            "Provincia:" to d.provincia
+        drawSection(340f, 520f, "PROCEDURE DETAILS", listOf(
+            "Procedure:" to d.tramite,
+            "Province:" to d.provincia
         ))
-        drawSection(545f, 710f, "JUSTIFICANTE DE CITA", listOf(
-            "Número:" to d.justificante,
-            "Confirmación:" to d.fechaConfirmacion.ifBlank { madridNow() }
+        drawSection(545f, 710f, "APPOINTMENT RECEIPT", listOf(
+            "Reference:" to d.justificante,
+            "Confirmation:" to d.fechaConfirmacion.ifBlank { madridNow() }
         ))
-        drawSection(735f, 1050f, "DATOS COMPLETOS DEL TITULAR", listOf(
-            "Nombre:" to d.nombre,
+        drawSection(735f, 1050f, "APPLICANT DETAILS", listOf(
+            "Full Name:" to d.nombre,
             "NIE / Doc:" to d.nie,
-            "Teléfono:" to d.telefono,
+            "Phone:" to d.telefono,
             "Email:" to d.email
         ))
-        drawSection(1075f, 1320f, "DATOS DE LA OFICINA", listOf(
-            "Provincia:" to d.provincia,
-            "Mesa:" to d.mesa,
-            "Dirección:" to d.direccion
+        drawSection(1075f, 1320f, "OFFICE DETAILS", listOf(
+            "Province:" to d.provincia,
+            "Desk:" to d.mesa,
+            "Address:" to d.direccion
         ))
-        drawSection(1345f, 1525f, "FECHA Y HORA DE LA CITA", listOf(
-            "Día de la Cita:" to d.fecha,
-            "Hora:" to d.hora
+        drawSection(1345f, 1525f, "APPOINTMENT DATE & TIME", listOf(
+            "Date:" to d.fecha,
+            "Time:" to d.hora
         ))
 
         return bmp
@@ -364,7 +364,7 @@ class TelegramManager(
     ): Result<String> = withContext(Dispatchers.IO) {
         val gs = repo.globalSettingsFlow.first()
         if (!gs.tgEnabled && !isTest) {
-            return@withContext Result.success("Telegram apagado (solo captura local)")
+            return@withContext Result.success("Telegram off (local capture only)")
         }
         val (token, chat) = resolveCreds(gs.tgToken, gs.tgChatId)
 
@@ -374,12 +374,12 @@ class TelegramManager(
                 card.compress(Bitmap.CompressFormat.PNG, 95, bos)
                 bos.toByteArray()
             }
-            val caption = if (isTest) "🧪 Prueba — CITA JUSTIFICATION"
-            else "✅ CITA CONFIRMADA\n🔖 ${details.justificante.ifBlank { "-" }}\n👤 ${details.nombre.ifBlank { "-" }}"
+            val caption = if (isTest) "🧪 Test — CITA JUSTIFICATION"
+            else "✅ APPOINTMENT CONFIRMED\n🔖 ${details.justificante.ifBlank { "-" }}\n👤 ${details.nombre.ifBlank { "-" }}"
 
             val photoRes = sendPhotoDirect(token, chat, bytes, caption)
             if (photoRes.isSuccess) {
-                return@withContext Result.success("Tarjeta enviada a Telegram")
+                return@withContext Result.success("Card sent to Telegram")
             }
         }
 
@@ -387,13 +387,13 @@ class TelegramManager(
         val html = buildCitaHtml(details, isTest)
         val textRes = sendMessageDirect(token, chat, html, "HTML")
         if (textRes.isSuccess) {
-            return@withContext Result.success("Resumen HTML enviado a Telegram")
+            return@withContext Result.success("HTML summary sent to Telegram")
         }
 
         if (!relayFallbackUrl.isNullOrBlank()) {
             val relayRes = sendViaRelay(relayFallbackUrl, token, chat, html, "HTML")
             if (relayRes.isSuccess) {
-                return@withContext Result.success("Enviado por Relay /tg")
+                return@withContext Result.success("Sent via Relay /tg")
             }
         }
 
@@ -403,7 +403,7 @@ class TelegramManager(
             repo.savePendingTelegram(queue.takeLast(20))
         }
 
-        Result.failure(textRes.exceptionOrNull() ?: Exception("No se pudo enviar a Telegram"))
+        Result.failure(textRes.exceptionOrNull() ?: Exception("Could not send to Telegram"))
     }
 
     private fun sendPhotoDirect(token: String, chat: String, pngBytes: ByteArray, caption: String): Result<Unit> = runCatching {

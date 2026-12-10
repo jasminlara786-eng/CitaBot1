@@ -56,9 +56,9 @@ fun SearchableListPickerDialog(
     title: String,
     items: List<String>,
     selectedItem: String,
-    emptyHint: String = "Sin resultados",
+    emptyHint: String = "No results",
     canAdd: Boolean = false,
-    addLabel: String = "Añadir",
+    addLabel: String = "Add",
     onAdd: ((String) -> Unit)? = null,
     onRemove: ((String) -> Unit)? = null,
     onSelect: (String) -> Unit,
@@ -101,7 +101,7 @@ fun SearchableListPickerDialog(
                         }
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Cerrar")
+                        Icon(Icons.Default.Close, contentDescription = "Close")
                     }
                 }
 
@@ -140,8 +140,8 @@ fun SearchableListPickerDialog(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Buscar") },
-                    placeholder = { Text("Buscar...") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
+                    placeholder = { Text("Search...") },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -175,7 +175,7 @@ fun SearchableListPickerDialog(
                             ) {
                                 Icon(
                                     imageVector = if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                                    contentDescription = if (selected) "Seleccionado" else "Opción",
+                                    contentDescription = if (selected) "Selected" else "Option",
                                     tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(Modifier.width(10.dp))
@@ -189,7 +189,7 @@ fun SearchableListPickerDialog(
                                     IconButton(onClick = { onRemove(item) }) {
                                         Icon(
                                             Icons.Default.DeleteOutline,
-                                            contentDescription = "Eliminar",
+                                            contentDescription = "Delete",
                                             tint = MaterialTheme.colorScheme.error
                                         )
                                     }
@@ -232,15 +232,15 @@ fun TramitePickerDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Selecciona Trámite", style = MaterialTheme.typography.titleLarge)
+                        Text("Select Procedure", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            text = if (provincia.isNotBlank()) provincia else "Todas las provincias",
+                            text = if (provincia.isNotBlank()) provincia else "All provinces",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Cerrar")
+                        Icon(Icons.Default.Close, contentDescription = "Close")
                     }
                 }
 
@@ -262,8 +262,8 @@ fun TramitePickerDialog(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Buscar trámite") },
-                    placeholder = { Text("Filtrar trámite...") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search procedure") },
+                    placeholder = { Text("Filter procedure...") },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -278,7 +278,7 @@ fun TramitePickerDialog(
                     if (items.isEmpty()) {
                         item {
                             Text(
-                                text = "No hay trámites en ${category.label} para esta provincia",
+                                text = "No procedures in ${category.label} for this province",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(16.dp)
@@ -296,7 +296,7 @@ fun TramitePickerDialog(
                             ) {
                                 Icon(
                                     imageVector = if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                                    contentDescription = if (selected) "Seleccionado" else "Trámite",
+                                    contentDescription = if (selected) "Selected" else "Procedure",
                                     tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(Modifier.width(10.dp))
@@ -348,15 +348,15 @@ fun CitaDatePickerDialog(
                     onDismiss()
                 },
                 modifier = Modifier.testTag("date_picker_ok")
-            ) { Text("Aplicar") }
+            ) { Text("Apply") }
         },
         dismissButton = {
             Row {
                 TextButton(onClick = {
                     onClearDate()
                     onDismiss()
-                }) { Text("Limpiar") }
-                TextButton(onClick = onDismiss) { Text("Cancelar") }
+                }) { Text("Clear") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
             }
         }
     ) {
@@ -390,7 +390,7 @@ fun ConfirmActionDialog(
             }) { Text(confirmText, color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
 }

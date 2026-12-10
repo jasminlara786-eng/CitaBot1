@@ -64,7 +64,7 @@ fun RelaySettingsScreen(
     onDiscoverNtfy: (String) -> Unit,
     onResetMarks: () -> Unit,
     onUpdateGlobalSettings: ((GlobalSettings) -> GlobalSettings) -> Unit,
-    onReloadNow: () -> Unit,
+    onOpenKiwiLemur: () -> Unit,
     onTestTelegram: () -> Unit,
     onResetDoneNies: () -> Unit,
     modifier: Modifier = Modifier
@@ -103,13 +103,13 @@ fun RelaySettingsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.CloudSync, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Relay 3 Móviles (R / W / M)", style = MaterialTheme.typography.titleMedium)
+                        Text("3-Mobile Relay (R / W / M)", style = MaterialTheme.typography.titleMedium)
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(state.relayStatus.text.ifBlank { "Desconectado" }, style = MaterialTheme.typography.bodyMedium)
+                    Text(state.relayStatus.text.ifBlank { "Disconnected" }, style = MaterialTheme.typography.bodyMedium)
                     if (state.relayStatus.serverRunning && state.relayStatus.serverLanUrls.isNotEmpty()) {
                         Text(
-                            text = "Servidor Local R activo: ${state.relayStatus.serverLanUrls.joinToString(" | ")}",
+                            text = "Local Relay Server active: ${state.relayStatus.serverLanUrls.joinToString(" | ")}",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -130,7 +130,7 @@ fun RelaySettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Activar Relay Multi-Móvil", style = MaterialTheme.typography.titleMedium)
+                        Text("Enable Multi-Device Relay", style = MaterialTheme.typography.titleMedium)
                         Switch(
                             checked = relayEnabled,
                             onCheckedChange = { relayEnabled = it },
@@ -150,31 +150,29 @@ fun RelaySettingsScreen(
                         }
                     }
 
-                    if (relayRole == "R") {
-                        Spacer(Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Servidor Relay Integrado (Puerto 8787)", style = MaterialTheme.typography.titleMedium)
-                                Text("Aloja el Relay directo en este Android sin Termux", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Switch(
-                                checked = localServer,
-                                onCheckedChange = { localServer = it },
-                                modifier = Modifier.testTag("relay_local_server_switch")
-                            )
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Built-in Relay Server (Port 8787)", style = MaterialTheme.typography.titleMedium)
+                            Text("Hosts the Relay directly on this Android device without Termux for Kiwi and Lemur", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        Switch(
+                            checked = localServer,
+                            onCheckedChange = { localServer = it },
+                            modifier = Modifier.testTag("relay_local_server_switch")
+                        )
                     }
 
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = relayUrl,
                         onValueChange = { relayUrl = it },
-                        label = { Text("URL del Servidor Relay") },
-                        placeholder = { Text("http://192.168.1.50:8787 o túnel") },
+                        label = { Text("Relay Server URL") },
+                        placeholder = { Text("http://192.168.1.50:8787 or tunnel URL") },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -185,7 +183,7 @@ fun RelaySettingsScreen(
                     OutlinedTextField(
                         value = relayToken,
                         onValueChange = { relayToken = it },
-                        label = { Text("Token Secreto Relay (Auto-Connect)") },
+                        label = { Text("Secret Relay Token (Auto-Connect)") },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -227,7 +225,7 @@ fun RelaySettingsScreen(
                         ) {
                             Icon(Icons.Default.Save, null)
                             Spacer(Modifier.width(4.dp))
-                            Text("Guardar")
+                            Text("Save")
                         }
                         OutlinedButton(
                             onClick = { onTestRelayPing(relayUrl, relayToken) },
@@ -249,7 +247,7 @@ fun RelaySettingsScreen(
                         ) {
                             Icon(Icons.Default.Search, null)
                             Spacer(Modifier.width(4.dp))
-                            Text("Escanear LAN")
+                            Text("Scan LAN")
                         }
                         OutlinedButton(
                             onClick = { onDiscoverNtfy(relayToken) },
@@ -264,7 +262,7 @@ fun RelaySettingsScreen(
                     }
 
                     Spacer(Modifier.height(12.dp))
-                    Text("Segundos Aprendidos R-Marks:", style = MaterialTheme.typography.labelLarge)
+                    Text("Learned R-Marks Reload Seconds:", style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(4.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         state.relayMarks.marks.forEach { sec ->
@@ -275,7 +273,7 @@ fun RelaySettingsScreen(
                         }
                     }
                     TextButtonRow(
-                        label = "Restaurar segundos por defecto",
+                        label = "Reset reload seconds to default",
                         onClick = onResetMarks,
                         testTag = "reset_rmarks_btn"
                     )
@@ -294,11 +292,11 @@ fun RelaySettingsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Settings, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Ajustes Globales del Bot", style = MaterialTheme.typography.titleMedium)
+                        Text("Global Bot Settings", style = MaterialTheme.typography.titleMedium)
                     }
 
                     Spacer(Modifier.height(10.dp))
-                    Text("Tema de la App (Oscuro / Claro / Sistema)", style = MaterialTheme.typography.labelLarge)
+                    Text("App Theme (Dark / Light / System)", style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(6.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppThemeMode.entries.forEach { mode ->
@@ -317,7 +315,7 @@ fun RelaySettingsScreen(
                     OutlinedTextField(
                         value = pktInput,
                         onValueChange = { pktInput = it },
-                        label = { Text("Segundos de recarga (0-59, separados por coma)") },
+                        label = { Text("Reload seconds (0-59, comma separated)") },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -341,7 +339,7 @@ fun RelaySettingsScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("pkt_save_btn")
-                        ) { Text("Guardar Segundos") }
+                        ) { Text("Save Seconds") }
                         OutlinedButton(
                             onClick = {
                                 pktInput = SpainCatalog.DEFAULT_PKT_SECONDS
@@ -350,7 +348,7 @@ fun RelaySettingsScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("pkt_reset_btn")
-                        ) { Text("Defecto") }
+                        ) { Text("Default") }
                     }
 
                     Spacer(Modifier.height(12.dp))
@@ -360,8 +358,8 @@ fun RelaySettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Auto-Recarga Oficina (Step 7)", style = MaterialTheme.typography.titleMedium)
-                            Text("Recarga automáticamente si la oficina preferida está cerrada", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Office Auto-Reload (Step 7)", style = MaterialTheme.typography.titleMedium)
+                            Text("Automatically reloads when the preferred office is unavailable", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = state.globalSettings.ofAutoReloadEnabled,
@@ -370,15 +368,15 @@ fun RelaySettingsScreen(
                         )
                     }
                     OutlinedButton(
-                        onClick = onReloadNow,
+                        onClick = onOpenKiwiLemur,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 4.dp)
-                            .testTag("of_reload_now_btn")
+                            .testTag("of_open_kiwi_lemur_btn")
                     ) {
                         Icon(Icons.Default.Refresh, null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Recargar Ahora")
+                        Text("Go to Kiwi / Lemur Connection")
                     }
 
                     Spacer(Modifier.height(10.dp))
@@ -388,8 +386,8 @@ fun RelaySettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Auto-Confirmar Cita", style = MaterialTheme.typography.titleMedium)
-                            Text("OFF = marca casilla y esperará tu clic en CONFIRMAR", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Auto-Confirm Appointment", style = MaterialTheme.typography.titleMedium)
+                            Text("OFF = checks consent box and waits for your manual CONFIRM click", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = state.globalSettings.autoConfirmCitaEnabled,
@@ -399,25 +397,25 @@ fun RelaySettingsScreen(
                     }
 
                     Spacer(Modifier.height(10.dp))
-                    Text("Filtro Horario de Citas (vacio = cualquiera)", style = MaterialTheme.typography.labelLarge)
+                    Text("Appointment Time Filter (none = any time)", style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(6.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = state.globalSettings.timeMorningEnabled,
                             onClick = { onUpdateGlobalSettings { it.copy(timeMorningEnabled = !it.timeMorningEnabled) } },
-                            label = { Text("Mañana (06:00–11:50)") },
+                            label = { Text("Morning (06:00–11:50)") },
                             modifier = Modifier.testTag("time_morning_chip")
                         )
                         FilterChip(
                             selected = state.globalSettings.timeEveningEnabled,
                             onClick = { onUpdateGlobalSettings { it.copy(timeEveningEnabled = !it.timeEveningEnabled) } },
-                            label = { Text("Tarde (12:30–16:00)") },
+                            label = { Text("Evening (12:30–16:00)") },
                             modifier = Modifier.testTag("time_evening_chip")
                         )
                         FilterChip(
                             selected = state.globalSettings.timeNightEnabled,
                             onClick = { onUpdateGlobalSettings { it.copy(timeNightEnabled = !it.timeNightEnabled) } },
-                            label = { Text("Noche (17:00–20:00)") },
+                            label = { Text("Night (17:00–20:00)") },
                             modifier = Modifier.testTag("time_night_chip")
                         )
                     }
@@ -441,7 +439,7 @@ fun RelaySettingsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.NotificationsActive, null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Notificaciones Telegram", style = MaterialTheme.typography.titleMedium)
+                            Text("Telegram Notifications", style = MaterialTheme.typography.titleMedium)
                         }
                         Switch(
                             checked = state.globalSettings.tgEnabled,
@@ -485,7 +483,7 @@ fun RelaySettingsScreen(
                         ) {
                             Icon(Icons.Default.Save, null)
                             Spacer(Modifier.width(4.dp))
-                            Text("Guardar")
+                            Text("Save")
                         }
                         OutlinedButton(
                             onClick = onTestTelegram,
@@ -495,7 +493,7 @@ fun RelaySettingsScreen(
                         ) {
                             Icon(Icons.Default.Send, null)
                             Spacer(Modifier.width(4.dp))
-                            Text("Test Tarjeta")
+                            Text("Test Card")
                         }
                     }
 
@@ -508,7 +506,7 @@ fun RelaySettingsScreen(
                     ) {
                         Icon(Icons.Default.RestartAlt, null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Reiniciar lista de NIEs completados")
+                        Text("Reset Completed NIEs List")
                     }
                 }
             }

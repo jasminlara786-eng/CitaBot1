@@ -46,9 +46,9 @@ import java.util.Date
 import java.util.Locale
 
 private val PROXY_TEST_SCOPES = listOf(
-    "top" to "Upar ki list (pehli N)",
-    "bottom" to "Aakhri proxies (N)",
-    "all" to "Sab proxies",
+    "top" to "Top of list (first N)",
+    "bottom" to "Last proxies (N)",
+    "all" to "All proxies",
     "pool" to "Reload pool (5x)"
 )
 
@@ -85,7 +85,7 @@ fun PopupProxySection(
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Har line: host:port:user:pass. Error/IP-block par agli proxy chalti hai. Username mein {rand} = har rotation par nayi session/IP.",
+            text = "Each line: host:port:user:pass. On error or IP block, rotates to the next proxy. Use {rand} in username for a new session/IP on each rotation.",
             color = pc.textMuted,
             fontSize = 11.sp,
             lineHeight = 14.sp
@@ -99,7 +99,7 @@ fun PopupProxySection(
                 val rNum = (reloadNumText.toIntOrNull() ?: 1).coerceAtLeast(1)
                 onSaveProxy(next, splitEnabled, rNum, rawList)
             },
-            label = if (enabled) "Proxy ON — WebView traffic Oxylabs se ja raha hai" else "Proxy OFF (Direct connection)",
+            label = if (enabled) "Proxy ON — Synced with Kiwi / Lemur via Relay (W_PROXY)" else "Proxy OFF (Direct connection)",
             labelColor = if (enabled) pc.emeraldBright else pc.textPrimary,
             testTag = "panel_proxy_enable_cb"
         )
@@ -111,14 +111,14 @@ fun PopupProxySection(
                 val rNum = (reloadNumText.toIntOrNull() ?: 1).coerceAtLeast(1)
                 onSaveProxy(enabled, next, rNum, rawList)
             },
-            label = "Refresh IP alag / Booking IP alag (office open par nayi IP, restart par wapas refresh IP — {rand} wahan bhi)",
+            label = "Separate Refresh IP / Booking IP (switches IP on office open, restores refresh IP on restart — {rand} works there too)",
             labelColor = pc.emeraldBright,
             testTag = "panel_proxy_split_cb"
         )
 
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Reload proxy # (list mein kaun si line, 1 = pehli):",
+            text = "Reload proxy # (which line in list, 1 = first):",
             color = pc.emeraldBright,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold
@@ -134,7 +134,7 @@ fun PopupProxySection(
                 testTag = "panel_proxy_reload_num"
             )
             Text(
-                text = "— NIE page reload ke liye. Booking IP office-open par connect hoti hai, 5x use wali IPs reload/'too many requests' pool mein jati hain.",
+                text = "— Used for NIE page reload. Booking IP connects on office open; 5x used IPs move to reload/'too many requests' pool.",
                 color = pc.emeraldBright.copy(alpha = 0.85f),
                 fontSize = 10.sp,
                 lineHeight = 13.sp,
@@ -190,7 +190,7 @@ fun PopupProxySection(
         ) {
             Box(modifier = Modifier.weight(1.45f)) {
                 val scopeLabel = PROXY_TEST_SCOPES.firstOrNull { it.first == testScopeKey }?.second
-                    ?: "Upar ki list (pehli N)"
+                    ?: "Top of list (first N)"
                 PanelPickerBox(
                     value = scopeLabel,
                     placeholder = "Scope",
@@ -236,7 +236,7 @@ fun PopupProxySection(
 
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Test sirf tab chalta hai jab bot band ho (profile STOP). Har proxy test → exit IP check; khatam hone par asli proxy wapas lag jati hai.",
+            text = "Test only runs when the bot is stopped (profile STOP). Checks exit IP for each proxy and restores your active proxy when finished.",
             color = pc.textDim,
             fontSize = 10.sp,
             lineHeight = 13.sp
@@ -281,7 +281,7 @@ fun PopupProxySection(
         val ps = state.proxyStatus
         val statusIcon = if (ps.enabled) "🟢 ON" else "⚪ OFF"
         val modeLabel = if (ps.mode == "book") "📅 BOOKING IP" else "🔁 REFRESH IP"
-        val ledgerLine = if (ps.perIndexLedger.isNotEmpty()) "aaj: ${ps.perIndexLedger.joinToString(" ")}" else ""
+        val ledgerLine = if (ps.perIndexLedger.isNotEmpty()) "today: ${ps.perIndexLedger.joinToString(" ")}" else ""
         val fullStatus = buildString {
             append("$statusIcon · proxy ${ps.activeIndex1Based}/${ps.totalCount} · $modeLabel · ${ps.curLabel} · rotations: ${ps.rotations}")
             if (ledgerLine.isNotEmpty()) append(" · $ledgerLine")
@@ -322,14 +322,14 @@ fun PopupMobileRelaySection(
 
     PanelSectionCard(borderColor = pc.violet) {
         Text(
-            text = "📡 Mobile Relay (Termux) — R + W + M",
+            text = "📡 Mobile Relay (Kiwi / Lemur) — R + W + M",
             color = pc.violetBright,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "R = reload mobile (NIE page par refresh, office open dikhte hi W + M ko signal). W = waiter mobile (data bhar k ruka, signal par Aceptar). M = doosra waiter (W ke 8 profile copy, W START => ALAG NIE khud chalata hai). Data sirf W par bharo.",
+            text = "R = reload mobile (refreshes NIE page, signals W + M as soon as an office opens). W = waiter mobile (pre-filled data waiting, clicks Accept on signal). M = second waiter (copies W's 8 profiles, auto-runs a different NIE on W START). Enter profile data on W only.",
             color = pc.textMuted,
             fontSize = 10.sp,
             lineHeight = 14.sp
@@ -371,28 +371,33 @@ fun PopupMobileRelaySection(
             }
         }
 
-        if (relayRole == "R") {
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Built-in Relay Server (Port 8787)", color = pc.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    val urls = state.relayStatus.serverLanUrls.joinToString(" | ")
-                    Text(
-                        text = if (state.relayStatus.serverRunning && urls.isNotEmpty()) "LAN: $urls" else "Direct Android HTTP server (no Termux needed)",
-                        color = if (state.relayStatus.serverRunning) pc.emeraldBright else pc.textDim,
-                        fontSize = 10.sp
-                    )
-                }
-                Switch(
-                    checked = localServer,
-                    onCheckedChange = { localServer = it },
-                    colors = SwitchDefaults.colors(checkedThumbColor = pc.violetBright)
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Built-in Relay Server (Port 8787)", color = pc.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                val urls = state.relayStatus.serverLanUrls.joinToString(" | ")
+                Text(
+                    text = if (state.relayStatus.serverRunning) {
+                        if (urls.isNotEmpty()) "127.0.0.1:8787 · LAN: $urls" else "Active on http://127.0.0.1:8787"
+                    } else {
+                        "Direct Android HTTP server (replaces Termux for Kiwi / Lemur)"
+                    },
+                    color = if (state.relayStatus.serverRunning) pc.emeraldBright else pc.textDim,
+                    fontSize = 10.sp
                 )
             }
+            Switch(
+                checked = localServer,
+                onCheckedChange = { next ->
+                    localServer = next
+                    onSaveRelay(state.relayConfig.copy(localServerEnabled = next))
+                },
+                colors = SwitchDefaults.colors(checkedThumbColor = pc.violetBright)
+            )
         }
 
         Spacer(Modifier.height(6.dp))
@@ -414,7 +419,7 @@ fun PopupMobileRelaySection(
         PanelCheckboxRow(
             checked = autoConnect,
             onCheckedChange = { autoConnect = it },
-            label = "🔁 Auto-connect (hamesha juda — Wi-Fi ya internet, URL khud)",
+            label = "🔁 Auto-connect (always connected — Wi-Fi or mobile data, auto URL)",
             labelColor = pc.emeraldBright,
             testTag = "panel_relay_autoconnect_cb"
         )
@@ -451,7 +456,7 @@ fun PopupMobileRelaySection(
                 testTag = "panel_relay_test_btn"
             )
             PanelDarkButton(
-                text = "🔍 Relay dhoondo",
+                text = "🔍 Find Relay",
                 borderColor = pc.cyan.copy(alpha = 0.6f),
                 onClick = { onScanLanRelay(relayToken) },
                 modifier = Modifier.weight(1.1f),
@@ -463,7 +468,7 @@ fun PopupMobileRelaySection(
         val rl = state.relayStatus
         if (rl.mSyncSummary.isNotBlank()) {
             Text(
-                text = "📤 M ko data: ${rl.mSyncSummary}",
+                text = "📤 Data to M: ${rl.mSyncSummary}",
                 color = pc.emeraldBright,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold
@@ -471,7 +476,7 @@ fun PopupMobileRelaySection(
         }
         if (rl.mActiveNie.isNotBlank()) {
             Text(
-                text = "▶ M abhi NIE ${rl.mActiveNie} chala raha hai",
+                text = "▶ M is running NIE ${rl.mActiveNie}",
                 color = pc.cyanBright,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold
@@ -504,7 +509,7 @@ fun PopupMobileRelaySection(
 
         Spacer(Modifier.height(6.dp))
         val marksFormatted = state.relayMarks.marks.joinToString(" ") { ":${it.toString().padStart(2, '0')}" }
-        val learnMode = if (state.relayMarks.log.isEmpty()) "default — seekha nahi" else "learned (${state.relayMarks.log.size})"
+        val learnMode = if (state.relayMarks.log.isEmpty()) "default — not learned" else "learned (${state.relayMarks.log.size})"
         Text(
             text = "R reload seconds (${state.relayMarks.marks.size}): $marksFormatted · $learnMode",
             color = pc.textMuted,
@@ -514,7 +519,7 @@ fun PopupMobileRelaySection(
 
         Spacer(Modifier.height(6.dp))
         PanelDarkButton(
-            text = "♻ R ke reload seconds default par (seekha hua saaf)",
+            text = "♻ Reset R reload seconds to default (clear learned)",
             onClick = onResetMarks,
             modifier = Modifier.fillMaxWidth(),
             testTag = "panel_reset_rmarks_btn"
@@ -523,10 +528,10 @@ fun PopupMobileRelaySection(
         Spacer(Modifier.height(6.dp))
         val latestCert = state.certFixLogs.firstOrNull()
         val certLine = if (latestCert == null) {
-            "🔒 Laal page (cert error): abhi tak koi nahi aaya"
+            "🔒 Red SSL page (cert error): none so far"
         } else {
             val tm = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(latestCert.at))
-            "🔒 Laal page (cert error): $tm · ${latestCert.reason} (${if (latestCert.recovered) "OK" else "Blocked"})"
+            "🔒 Red SSL page (cert error): $tm · ${latestCert.reason} (${if (latestCert.recovered) "OK" else "Blocked"})"
         }
         Text(
             text = certLine,
@@ -542,8 +547,8 @@ fun PopupTelegramAndToolsSection(
     onUpdateGlobalSettings: ((GlobalSettings) -> GlobalSettings) -> Unit,
     onTestTelegram: () -> Unit,
     onResetDoneNies: () -> Unit,
-    onTestScreenshot: () -> Unit,
-    onReloadNow: () -> Unit
+    onSyncRelay: () -> Unit,
+    onOpenKiwiLemur: () -> Unit
 ) {
     val pc = LocalPanelColors.current
     var tgToken by remember(state.globalSettings.tgToken) { mutableStateOf(state.globalSettings.tgToken) }
@@ -561,7 +566,7 @@ fun PopupTelegramAndToolsSection(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Cita confirm / already-booked hote hi details Telegram bot par jati hain. Bot ko Telegram par 1 dafa /start bhejo; Chat ID khali ho to bot khud dhoond leta hai.",
+                text = "As soon as an appointment is confirmed or already booked, details are sent to your Telegram bot. Send /start to the bot once on Telegram; if Chat ID is blank, the bot finds it automatically.",
                 color = pc.textMuted,
                 fontSize = 11.sp,
                 lineHeight = 14.sp
@@ -571,7 +576,7 @@ fun PopupTelegramAndToolsSection(
             PanelCheckboxRow(
                 checked = state.globalSettings.tgEnabled,
                 onCheckedChange = { checked -> onUpdateGlobalSettings { it.copy(tgEnabled = checked) } },
-                label = "Telegram ON (details + screenshot bhejta hai)",
+                label = "Telegram ON (sends booking details + confirmation card)",
                 labelColor = pc.cyanBright,
                 testTag = "panel_tg_enable_cb"
             )
@@ -615,22 +620,22 @@ fun PopupTelegramAndToolsSection(
             }
             Spacer(Modifier.height(6.dp))
             PanelDarkButton(
-                text = "♻ Done-NIE list reset (booked profiles dobara use hon)",
+                text = "♻ Reset Done-NIE list (allow booked profiles again)",
                 onClick = onResetDoneNies,
                 modifier = Modifier.fillMaxWidth(),
                 testTag = "panel_reset_done_nies_btn"
             )
         }
 
-        // Test Screenshot Full-width button
+        // Sync Profiles + Proxy directly over Relay to Kiwi/Lemur
         PanelDarkButton(
-            text = "📸 Test Screenshot (Downloads mein save)",
+            text = "📡 Sync Profiles + Proxy with Kiwi / Lemur",
             containerColor = pc.emeraldBg,
             borderColor = pc.emerald.copy(alpha = 0.75f),
             textColor = pc.emeraldBright,
-            onClick = onTestScreenshot,
+            onClick = onSyncRelay,
             modifier = Modifier.fillMaxWidth(),
-            testTag = "panel_test_shot_btn"
+            testTag = "panel_sync_all_relay_btn"
         )
 
         // PKT Reload Seconds Card
@@ -643,7 +648,7 @@ fun PopupTelegramAndToolsSection(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Jin seconds pe reload ho (comma separated, 0–59)",
+                text = "Seconds at which reload triggers (comma-separated, 0–59)",
                 color = pc.textMuted,
                 fontSize = 11.sp
             )
@@ -701,14 +706,14 @@ fun PopupTelegramAndToolsSection(
         // Step7 Oficina Auto Reload Card
         PanelSectionCard(borderColor = pc.violet) {
             Text(
-                text = "🏢 Step7 Oficina — Auto Reload",
+                text = "🏢 Step7 Office — Auto Reload",
                 color = pc.violetBright,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "ON = khud reload karke prefer oficina dhoondega. OFF = khud reload nahi karega, \"Reload Now\" se manually reload karo — prefer oficina select + continue phir bhi automatic.",
+                text = "ON = auto-reloads to find preferred office. OFF = no auto-reload, tap \"Reload Now\" manually — preferred office selection + continue still run automatically.",
                 color = pc.textMuted,
                 fontSize = 11.sp,
                 lineHeight = 14.sp
@@ -729,34 +734,34 @@ fun PopupTelegramAndToolsSection(
                     testTag = "panel_of_autoreload_btn"
                 )
                 PanelDarkButton(
-                    text = "🔄 Reload Now",
+                    text = "🌐 Open Kiwi / Lemur",
                     containerColor = pc.violet,
                     borderColor = pc.violetBright.copy(alpha = 0.6f),
                     textColor = Color.White,
-                    onClick = onReloadNow,
+                    onClick = onOpenKiwiLemur,
                     modifier = Modifier.weight(1f),
-                    testTag = "panel_of_reload_now_btn"
+                    testTag = "panel_open_kiwi_lemur_btn"
                 )
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                text = if (ofAuto) "Bot khud reload karke prefer oficina dhoondega (jaisa pehle tha)." else "Auto reload band — manual 'Reload Now' se page reload karein.",
+                text = if (ofAuto) "Bot will auto-reload to find your preferred office." else "Auto-reload paused — tap 'Reload Now' to refresh manually.",
                 color = if (ofAuto) pc.violetBright else pc.amberBright,
                 fontSize = 11.sp
             )
         }
 
-        // Verificar Cita Auto-Confirmar Card
+        // Verify Cita Auto-Confirm Card
         PanelSectionCard(borderColor = pc.emerald) {
             Text(
-                text = "✅ Verificar Cita — Auto-Confirmar",
+                text = "✅ Verify Cita — Auto-Confirm",
                 color = pc.emeraldBright,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Checkbox \"Estoy conforme...\" hamesha khud tick hota hai, aur \"CITA CONFIRMADA\" page aate hi screenshot + \"Cita Booked\" notification hamesha jayega (chahe manually click karein ya auto). ON = CONFIRMAR button bhi khud click hoga. OFF = sirf checkbox tick hoga, CONFIRMAR aap khud dabayen.",
+                text = "The \"I agree...\" checkbox is always ticked automatically, and on \"CITA CONFIRMADA\" the card + \"Cita Booked\" alert are always sent (manual or auto). ON = also clicks CONFIRMAR automatically. OFF = ticks checkbox only so you can press CONFIRMAR manually.",
                 color = pc.textMuted,
                 fontSize = 11.sp,
                 lineHeight = 14.sp
@@ -764,7 +769,7 @@ fun PopupTelegramAndToolsSection(
             Spacer(Modifier.height(8.dp))
             val autoConfirm = state.globalSettings.autoConfirmCitaEnabled
             PanelDarkButton(
-                text = if (autoConfirm) "✅ AUTO-CONFIRMAR: ON" else "⏸ AUTO-CONFIRMAR: OFF",
+                text = if (autoConfirm) "✅ AUTO-CONFIRM: ON" else "⏸ AUTO-CONFIRM: OFF",
                 containerColor = if (autoConfirm) pc.emerald else pc.amber,
                 borderColor = Color.Transparent,
                 textColor = Color.White,
@@ -774,8 +779,8 @@ fun PopupTelegramAndToolsSection(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = if (autoConfirm) "Bot checkbox tick + CONFIRMAR khud click karega. Confirm hote hi screenshot + notification hamesha jayega."
-                else "Bot sirf checkbox tick karega; aap CONFIRMAR dabayen.",
+                text = if (autoConfirm) "Bot ticks checkbox + clicks CONFIRMAR automatically. Card + alert are always sent on confirmation."
+                else "Bot only ticks the checkbox; you press CONFIRMAR manually.",
                 color = if (autoConfirm) pc.emeraldBright else pc.amberBright,
                 fontSize = 11.sp
             )
@@ -791,7 +796,7 @@ fun PopupTelegramAndToolsSection(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Jo bhi ON karo, bot sirf uss window ke andar wali date/LIBRE time hi pick karega. Koi ON na ho to bot kisi bhi time ko pick kar lega (jaisa pehle tha).",
+                text = "When any window is ON, the bot only picks dates/LIBRE slots inside that window. If all are OFF, any available time is accepted.",
                 color = pc.textMuted,
                 fontSize = 11.sp,
                 lineHeight = 14.sp
@@ -824,7 +829,7 @@ fun PopupTelegramAndToolsSection(
                 if (state.globalSettings.timeNightEnabled) add("Night")
             }
             Text(
-                text = if (activeList.isEmpty()) "Koi window ON nahi — bot kisi bhi time ki date/LIBRE pick kar sakta hai."
+                text = if (activeList.isEmpty()) "No window ON — bot can pick any available date/LIBRE time."
                 else "Active windows: ${activeList.joinToString(", ")}",
                 color = if (activeList.isEmpty()) pc.amberBright else pc.emeraldBright,
                 fontSize = 11.sp

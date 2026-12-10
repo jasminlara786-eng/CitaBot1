@@ -57,7 +57,7 @@ class DataManager(
         if (st.dayKey != today) {
             st = DataManagerState(
                 dayKey = today,
-                lastCountInfo = "04:00 AM reset — contadores diarios reiniciados"
+                lastCountInfo = "04:00 AM reset — daily counters cleared"
             )
             repo.saveDataState(st)
         }
@@ -106,7 +106,7 @@ class DataManager(
         val profiles = repo.profilesFlow.first()
         val sg = signatureOf(profiles.getOrNull(globalIdx))
         val sig = st.sig.toMutableMap().apply { if (sg.isNotEmpty()) put(key, sg) }
-        repo.saveDataState(st.copy(uses = uses, sig = sig, lastCountInfo = "Salir — intento $newCount/$DK_LIMIT"))
+        repo.saveDataState(st.copy(uses = uses, sig = sig, lastCountInfo = "Exit — attempt $newCount/$DK_LIMIT"))
         return newCount to (newCount >= DK_LIMIT)
     }
 
@@ -142,7 +142,7 @@ class DataManager(
                 strike = strike,
                 park = park,
                 badNies = badNies,
-                lastCountInfo = if (parked) "DATA ERROR confirmado ($reason) — hasta 04:00 AM" else "Aviso DATA ERROR $newStrike/$limit ($reason)"
+                lastCountInfo = if (parked) "DATA ERROR confirmed ($reason) — paused until 04:00 AM" else "DATA ERROR warning $newStrike/$limit ($reason)"
             )
         )
         return parked
@@ -159,7 +159,7 @@ class DataManager(
 
     suspend fun resetDoneAndBadNies() {
         val st = checkAndResetIfNewDay()
-        repo.saveDataState(st.copy(doneNies = emptyList(), badNies = emptyList(), lastCountInfo = "Lista de NIEs reiniciada"))
+        repo.saveDataState(st.copy(doneNies = emptyList(), badNies = emptyList(), lastCountInfo = "NIE list reset"))
     }
 
     suspend fun switchToNextProfile(
@@ -215,7 +215,7 @@ class DataManager(
             repo.setActivePerson(picked / SpainCatalog.SUB_PROFILES_PER_PERSON)
             notifier.notify(
                 "switch",
-                "🔁 Cambio de Perfil",
+                "🔁 Profile Switch",
                 "${cur.name.ifBlank { "P${currentIdx + 1}" }} → ${nextProfile.name.ifBlank { "P${picked + 1}" }} ($reason)",
                 highPriority = true
             )
@@ -223,8 +223,8 @@ class DataManager(
             repo.setBotEnabled(false)
             notifier.notify(
                 "no_more",
-                "✅ Perfiles Completados",
-                "No quedan más perfiles elegibles ($reason)",
+                "✅ Profiles Completed",
+                "No more eligible profiles remaining ($reason)",
                 highPriority = true
             )
         }

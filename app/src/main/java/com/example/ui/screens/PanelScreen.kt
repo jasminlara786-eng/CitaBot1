@@ -21,7 +21,7 @@ fun PanelScreen(
     onSaveAll: () -> Unit,
     onClearPersonal: (Int) -> Unit,
     onToggleBot: () -> Unit,
-    onClearCookies: () -> Unit,
+    onSyncRelay: () -> Unit,
     onAddPhone: (String) -> Unit,
     onRemovePhone: (String) -> Unit,
     onAddEmail: (String) -> Unit,
@@ -38,8 +38,7 @@ fun PanelScreen(
     onUpdateGlobalSettings: ((GlobalSettings) -> GlobalSettings) -> Unit,
     onTestTelegram: () -> Unit,
     onResetDoneNies: () -> Unit,
-    onTestScreenshot: () -> Unit,
-    onReloadNow: () -> Unit,
+    onOpenKiwiLemur: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val pc = LocalPanelColors.current
@@ -56,7 +55,7 @@ fun PanelScreen(
             onSaveAll = onSaveAll,
             onClearPersonal = onClearPersonal,
             onToggleBot = onToggleBot,
-            onClearCookies = onClearCookies,
+            onSyncRelay = onSyncRelay,
             onAddPhone = onAddPhone,
             onRemovePhone = onRemovePhone,
             onAddEmail = onAddEmail,
@@ -73,8 +72,7 @@ fun PanelScreen(
             onUpdateGlobalSettings = onUpdateGlobalSettings,
             onTestTelegram = onTestTelegram,
             onResetDoneNies = onResetDoneNies,
-            onTestScreenshot = onTestScreenshot,
-            onReloadNow = onReloadNow,
+            onOpenKiwiLemur = onOpenKiwiLemur,
             modifier = Modifier.fillMaxSize()
         )
     }

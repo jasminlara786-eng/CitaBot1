@@ -50,7 +50,7 @@ class NotificationVoiceManager(private val context: Context) {
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
             enableVibration(true)
-            description = "Avisos de citas disponibles, OTP y cambios de perfil"
+            description = "Alerts for available slots, OTP codes, and profile switches"
         }
         val confirmed = NotificationChannel(
             CHANNEL_CONFIRMED,
@@ -62,7 +62,7 @@ class NotificationVoiceManager(private val context: Context) {
                 RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
                 AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()
             )
-            description = "Confirmaciones de cita y capturas guardadas"
+            description = "Appointment confirmations and saved captures"
         }
         nm.createNotificationChannel(alerts)
         nm.createNotificationChannel(confirmed)
@@ -71,9 +71,9 @@ class NotificationVoiceManager(private val context: Context) {
     private fun initTts() {
         tts = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                val res = tts?.setLanguage(Locale("es", "ES"))
+                val res = tts?.setLanguage(Locale.US)
                 if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    tts?.setLanguage(Locale.US)
+                    tts?.setLanguage(Locale.getDefault())
                 }
                 tts?.setSpeechRate(1.05f)
                 ttsReady = true
@@ -137,10 +137,10 @@ class NotificationVoiceManager(private val context: Context) {
             }
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: error("No se pudo crear archivo en Descargas")
+                ?: error("Could not create file in Downloads")
             resolver.openOutputStream(uri)?.use { out ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-            } ?: error("Error abriendo flujo de salida")
+            } ?: error("Error opening output stream")
             "Downloads/CitaBot/$filename"
         } else {
             val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "CitaBot")

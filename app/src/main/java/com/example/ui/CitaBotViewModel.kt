@@ -1,7 +1,6 @@
 package com.example.ui
 
 import android.app.Application
-import android.webkit.CookieManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppPreferencesRepository
@@ -19,13 +18,14 @@ import com.example.domain.model.RelayConfigState
 import com.example.domain.model.RelayMarksState
 import com.example.domain.model.RelayStatusSnapshot
 import com.example.domain.util.SmartPasteParser
-import com.example.engine.CitaWebViewBridge
 import com.example.engine.DataManager
 import com.example.engine.NotificationVoiceManager
 import com.example.engine.ProxyManager
 import com.example.engine.RelayManager
 import com.example.engine.RelayMarksManager
 import com.example.engine.TelegramManager
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -36,6 +36,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -59,14 +61,15 @@ data class CitaUiState(
     val certFixLogs: List<CertFixLogEntry> = emptyList(),
     val logs: List<AutomationLogEntry> = emptyList(),
     val proxyTesting: Boolean = false,
-    val proxyTestResults: List<ProxyTestItemResult> = emptyList(),
-    val currentWebUrl: String = "https://icp.administracionelectronica.gob.es/icpplus/index.html"
+    val proxyTestResults: List<ProxyTestItemResult> = emptyList()
 )
 
 class CitaBotViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         const val ICP_HOME_URL = "https://icp.administracionelectronica.gob.es/icpplus/index.html"
+        const val KIWI_PACKAGE = "com.kiwibrowser.browser"
+        const val LEMUR_PACKAGE = "com.lemurbrowser.exts"
     }
 
     val repo = AppPreferencesRepository(application)
@@ -77,44 +80,30 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
     val relayMarksManager = RelayMarksManager(repo)
     val telegramManager = TelegramManager(application, repo)
 
+    private val _liveProfiles = MutableStateFlow(
+        List(SpainCatalog.TOTAL_PROFILES) { g ->
+            CitaProfile(globalIndex = g, pi = g % SpainCatalog.SUB_PROFILES_PER_PERSON)
+        }
+    )
+    private val _liveActivePerson = MutableStateFlow(0)
+    private val _liveActiveGlobalIdx = MutableStateFlow(0)
+    private val _liveBotEnabled = MutableStateFlow(false)
+    private val profilePersistMutex = Mutex()
+    private var profileSaveJob: Job? = null
+    @Volatile private var hasLocalProfileEdits = false
+
     private val _logs = MutableStateFlow<List<AutomationLogEntry>>(emptyList())
     private val _proxyTesting = MutableStateFlow(false)
     private val _proxyTestResults = MutableStateFlow<List<ProxyTestItemResult>>(emptyList())
-    private val _currentWebUrl = MutableStateFlow(ICP_HOME_URL)
 
     private val _toastEvents = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val toastEvents: SharedFlow<String> = _toastEvents.asSharedFlow()
 
-    private val _reloadWebCommand = MutableSharedFlow<String?>(extraBufferCapacity = 8)
-    val reloadWebCommand: SharedFlow<String?> = _reloadWebCommand.asSharedFlow()
-
-    val bridge = CitaWebViewBridge(
-        context = application,
-        repo = repo,
-        proxyManager = proxyManager,
-        dataManager = dataManager,
-        relayManager = relayManager,
-        relayMarksManager = relayMarksManager,
-        telegramManager = telegramManager,
-        notifier = notifier,
-        onLog = { entry -> appendLog(entry) },
-        onProfileSwitched = { nextIdx ->
-            appendLog(AutomationLogEntry(tag = "PERFIL", message = "Cambiado automáticamente a P${nextIdx + 1}", level = LogLevel.INFO))
-            _reloadWebCommand.tryEmit(ICP_HOME_URL)
-        },
-        onBotStoppedByData = { reason ->
-            viewModelScope.launch {
-                repo.setBotEnabled(false)
-                appendLog(AutomationLogEntry(tag = "BOT", message = "Detenido: $reason", level = LogLevel.WARN))
-            }
-        }
-    )
-
     val uiState: StateFlow<CitaUiState> = combine(
-        repo.profilesFlow,
-        repo.activePersonFlow,
-        repo.activeGlobalIdxFlow,
-        repo.botEnabledFlow,
+        _liveProfiles,
+        _liveActivePerson,
+        _liveActiveGlobalIdx,
+        _liveBotEnabled,
         repo.globalSettingsFlow
     ) { profiles, person, activeIdx, botOn, gs ->
         CitaUiState(
@@ -161,14 +150,13 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
             logs = extra.e
         )
     }.combine(
-        combine(_currentWebUrl, _proxyTesting, _proxyTestResults) { url, testing, results ->
-            Triple(url, testing, results)
+        combine(_proxyTesting, _proxyTestResults) { testing, results ->
+            testing to results
         }
     ) { base, extra ->
         base.copy(
-            currentWebUrl = extra.first,
-            proxyTesting = extra.second,
-            proxyTestResults = extra.third
+            proxyTesting = extra.first,
+            proxyTestResults = extra.second
         )
     }.stateIn(
         scope = viewModelScope,
@@ -178,12 +166,27 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         viewModelScope.launch {
+            repo.profilesFlow.collect { stored ->
+                if (!hasLocalProfileEdits) {
+                    _liveProfiles.value = stored
+                }
+            }
+        }
+        viewModelScope.launch {
+            repo.activePersonFlow.collect { _liveActivePerson.value = it }
+        }
+        viewModelScope.launch {
+            repo.activeGlobalIdxFlow.collect { _liveActiveGlobalIdx.value = it }
+        }
+        viewModelScope.launch {
+            repo.botEnabledFlow.collect { _liveBotEnabled.value = it }
+        }
+        viewModelScope.launch {
             dataManager.checkAndResetIfNewDay()
             telegramManager.flushPending(repo.relayConfigFlow.first().url.takeIf { it.isNotBlank() })
         }
         viewModelScope.launch {
             relayManager.incomingEvents.collect { ev ->
-                bridge.pushRelayEventToPage(ev)
                 handleIncomingRelayEvent(ev)
             }
         }
@@ -194,11 +197,44 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
         val fromRole = ev.optString("role")
         val myCfg = repo.relayConfigFlow.first()
         if (type.isNotBlank()) {
-            appendLog(AutomationLogEntry(tag = "RELAY", message = "Evento recibido: $type ($fromRole)", level = LogLevel.INFO))
+            val level = when (type) {
+                "R_OPEN", "R_FOUND", "CITA_OK" -> LogLevel.SUCCESS
+                "R_ERROR" -> LogLevel.WARN
+                else -> LogLevel.INFO
+            }
+            val detail = listOf(
+                ev.optString("nie"),
+                ev.optString("prov"),
+                ev.optString("reason")
+            ).filter { it.isNotBlank() }.joinToString(" · ")
+            appendLog(
+                AutomationLogEntry(
+                    tag = "RELAY",
+                    message = "$type (${fromRole.ifBlank { "?" }})${if (detail.isNotBlank()) " — $detail" else ""}",
+                    level = level
+                )
+            )
         }
-        if (!myCfg.enabled) return
 
         when (type) {
+            "R_OPEN", "R_FOUND" -> {
+                notifier.notify(
+                    "open",
+                    "🟢 Office Open ($fromRole)",
+                    "$type signal received for Kiwi / Lemur Relay",
+                    highPriority = true
+                )
+            }
+            "CITA_OK" -> {
+                val nie = ev.optString("nie")
+                if (nie.isNotBlank()) dataManager.markNieDone(nie)
+                notifier.notify(
+                    "booked",
+                    "✅ Appointment Confirmed",
+                    "NIE ${nie.ifBlank { "-" }} confirmed from extension",
+                    highPriority = true
+                )
+            }
             "M_ACTIVE" -> {
                 val mNie = ev.optString("nie")
                 if (mNie.isNotBlank()) {
@@ -208,13 +244,12 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
             "M_GOT_FULL" -> {
                 val cnt = ev.optInt("count", 8)
                 val ts = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
-                relayManager.updateMSyncSummary("✅ $cnt profile mila ($ts)")
+                relayManager.updateMSyncSummary("✅ $cnt profiles received ($ts)")
             }
             "M_DONE" -> {
                 val nie = ev.optString("nie")
                 if (nie.isNotBlank()) {
                     dataManager.markNieDone(nie)
-                    bridge.refreshStorageSnapshot()
                 }
             }
             "R_MARKS" -> {
@@ -224,12 +259,11 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
                     if (parsed.isNotEmpty()) {
                         val cur = repo.relayMarksFlow.first()
                         repo.saveRelayMarks(cur.copy(marks = parsed))
-                        bridge.pushLiveConfigUpdate()
                     }
                 }
             }
             "W_PROXY" -> {
-                if (myCfg.role == "M" || myCfg.role == "R") {
+                if (myCfg.enabled && (myCfg.role == "M" || myCfg.role == "R")) {
                     val rawList = ev.optString("rawList")
                     if (rawList.isNotBlank()) {
                         proxyManager.saveConfig(
@@ -238,44 +272,48 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
                             reloadNumberOneBased = ev.optInt("reloadNum", 1),
                             rawList = rawList
                         )
-                        bridge.pushLiveConfigUpdate()
                     }
                 }
             }
             "W_FULL" -> {
-                if (myCfg.role == "M") {
+                if (myCfg.enabled && myCfg.role == "M") {
                     val personIdx = ev.optInt("person", 0).coerceIn(0, SpainCatalog.PERSONS.lastIndex)
                     val profArr = ev.optJSONArray("profiles")
                     if (profArr != null && profArr.length() > 0) {
-                        val all = repo.profilesFlow.first().toMutableList()
-                        val base = personIdx * SpainCatalog.SUB_PROFILES_PER_PERSON
+                        profileSaveJob?.cancel()
                         var copied = 0
-                        for (i in 0 until profArr.length().coerceAtMost(SpainCatalog.SUB_PROFILES_PER_PERSON)) {
-                            val obj = profArr.optJSONObject(i) ?: continue
-                            val gIdx = base + i
-                            val decoded = runCatching {
-                                repo.json.decodeFromString<CitaProfile>(obj.toString()).copy(globalIndex = gIdx, pi = i)
-                            }.getOrNull()
-                            if (decoded != null && gIdx in all.indices) {
-                                all[gIdx] = decoded
-                                copied++
+                        profilePersistMutex.withLock {
+                            val current = _liveProfiles.value.ifEmpty { repo.profilesFlow.first() }.toMutableList()
+                            val base = personIdx * SpainCatalog.SUB_PROFILES_PER_PERSON
+                            for (i in 0 until profArr.length().coerceAtMost(SpainCatalog.SUB_PROFILES_PER_PERSON)) {
+                                val obj = profArr.optJSONObject(i) ?: continue
+                                val gIdx = base + i
+                                val decoded = runCatching {
+                                    repo.json.decodeFromString<CitaProfile>(obj.toString()).copy(globalIndex = gIdx, pi = i)
+                                }.getOrNull()
+                                if (decoded != null && gIdx in current.indices) {
+                                    current[gIdx] = decoded
+                                    copied++
+                                }
                             }
+                            _liveProfiles.value = current
+                            hasLocalProfileEdits = true
+                            repo.saveProfiles(current)
                         }
-                        repo.saveProfiles(all)
+                        _liveActivePerson.value = personIdx
                         repo.setActivePerson(personIdx)
                         val ts = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
-                        relayManager.updateMSyncSummary("✅ $copied profile mila ($ts)")
+                        relayManager.updateMSyncSummary("✅ $copied profiles received ($ts)")
                         relayManager.sendEvent(JSONObject().put("type", "M_GOT_FULL").put("role", "M").put("count", copied))
                     }
                     ev.optJSONObject("globalSettings")?.let { gsObj ->
                         runCatching { repo.json.decodeFromString<GlobalSettings>(gsObj.toString()) }
                             .getOrNull()?.let { repo.saveGlobalSettings(it) }
                     }
-                    bridge.pushLiveConfigUpdate()
                 }
             }
             "START" -> {
-                if (myCfg.role == "M" && fromRole == "W") {
+                if (myCfg.enabled && myCfg.role == "M" && fromRole == "W") {
                     val peerNie = ev.optString("nie")
                     val curIdx = repo.activeGlobalIdxFlow.first()
                     val picked = dataManager.switchToNextProfile(
@@ -292,30 +330,25 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
                                 .put("nie", pickedProf?.nie.orEmpty()).put("gi", picked)
                         )
                         repo.setBotEnabled(true)
-                        bridge.pushLiveConfigUpdate()
-                        _reloadWebCommand.emit(ICP_HOME_URL)
                     }
-                } else if (myCfg.role == "R" && fromRole == "W") {
+                } else if (myCfg.enabled && myCfg.role == "R" && fromRole == "W") {
                     repo.setBotEnabled(true)
-                    bridge.pushLiveConfigUpdate()
-                    _reloadWebCommand.emit(ICP_HOME_URL)
                 }
             }
             "STOP" -> {
-                if ((myCfg.role == "M" || myCfg.role == "R") && fromRole == "W") {
+                if (myCfg.enabled && (myCfg.role == "M" || myCfg.role == "R") && fromRole == "W") {
                     repo.setBotEnabled(false)
-                    bridge.pushLiveConfigUpdate()
                     if (myCfg.role == "M") relayManager.updateMActive("")
                 }
             }
         }
     }
 
-    private suspend fun broadcastWFullToRelay() {
+    private suspend fun broadcastWFullToRelay(): Boolean {
         val cfg = repo.relayConfigFlow.first()
-        if (!cfg.enabled || cfg.role != "W") return
-        val personIdx = repo.activePersonFlow.first()
-        val all = repo.profilesFlow.first()
+        if (!cfg.enabled && !cfg.localServerEnabled) return false
+        val personIdx = _liveActivePerson.value
+        val all = _liveProfiles.value.ifEmpty { repo.profilesFlow.first() }
         val base = personIdx * SpainCatalog.SUB_PROFILES_PER_PERSON
         val arr = JSONArray()
         for (i in 0 until SpainCatalog.SUB_PROFILES_PER_PERSON) {
@@ -323,9 +356,10 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
             arr.put(JSONObject(repo.json.encodeToString(p)))
         }
         val gsJson = JSONObject(repo.json.encodeToString(repo.globalSettingsFlow.first()))
+        val role = cfg.role.ifBlank { "W" }
         val ev = JSONObject().apply {
             put("type", "W_FULL")
-            put("role", "W")
+            put("role", role)
             put("person", personIdx)
             put("profiles", arr)
             put("globalSettings", gsJson)
@@ -333,8 +367,9 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
         val res = relayManager.sendEvent(ev)
         val ts = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
         if (res.isSuccess) {
-            relayManager.updateMSyncSummary("📤 8 profiles bheje ($ts)")
+            relayManager.updateMSyncSummary("📤 8 profiles sent ($ts)")
         }
+        return res.isSuccess
     }
 
     fun appendLog(entry: AutomationLogEntry) {
@@ -342,135 +377,187 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
         _logs.value = (listOf(entry) + cur).take(80)
     }
 
-    fun recordCertFixLog(url: String, reason: String, recovered: Boolean) {
-        viewModelScope.launch {
-            repo.appendCertFixLog(
-                CertFixLogEntry(
-                    at = System.currentTimeMillis(),
-                    url = url,
-                    reason = reason,
-                    recovered = recovered
-                )
-            )
+    fun showNotice(message: String) {
+        _toastEvents.tryEmit(message)
+    }
+
+    private suspend fun flushProfilesToDisk() {
+        profilePersistMutex.withLock {
+            val snapshot = _liveProfiles.value
+            if (snapshot.isNotEmpty()) {
+                repo.saveProfiles(snapshot)
+            }
         }
     }
 
-    fun updateWebUrl(url: String) {
-        _currentWebUrl.value = url
-    }
-
     fun selectPerson(personIdx: Int) {
+        val safePerson = personIdx.coerceIn(0, SpainCatalog.PERSONS.lastIndex)
+        val curSub = _liveActiveGlobalIdx.value % SpainCatalog.SUB_PROFILES_PER_PERSON
+        val nextGlobal = safePerson * SpainCatalog.SUB_PROFILES_PER_PERSON + curSub
+        _liveActivePerson.value = safePerson
+        _liveActiveGlobalIdx.value = nextGlobal
         viewModelScope.launch {
-            repo.setActivePerson(personIdx)
-            val curSub = uiState.value.activeGlobalIdx % SpainCatalog.SUB_PROFILES_PER_PERSON
-            repo.setActiveGlobalIdx(personIdx * SpainCatalog.SUB_PROFILES_PER_PERSON + curSub)
-            bridge.pushLiveConfigUpdate()
+            repo.setActivePerson(safePerson)
+            repo.setActiveGlobalIdx(nextGlobal)
         }
     }
 
     fun selectSubProfile(subIdx: Int) {
+        val safeSub = subIdx.coerceIn(0, SpainCatalog.SUB_PROFILES_PER_PERSON - 1)
+        val gIdx = _liveActivePerson.value * SpainCatalog.SUB_PROFILES_PER_PERSON + safeSub
+        _liveActiveGlobalIdx.value = gIdx
         viewModelScope.launch {
-            val gIdx = uiState.value.activePerson * SpainCatalog.SUB_PROFILES_PER_PERSON + subIdx
             repo.setActiveGlobalIdx(gIdx)
-            bridge.pushLiveConfigUpdate()
         }
     }
 
     fun saveProfile(updated: CitaProfile, showToast: Boolean = false) {
-        viewModelScope.launch {
-            val cleaned = updated.copy(
-                oficina = SmartPasteParser.normalizeEmptyOficina(updated.oficina)
-            )
-            repo.updateProfile(cleaned)
-            bridge.pushLiveConfigUpdate()
-            if (showToast) _toastEvents.emit("Perfil P${(cleaned.globalIndex % 8) + 1} guardado")
+        val cleaned = updated.copy(
+            oficina = SmartPasteParser.normalizeEmptyOficina(updated.oficina)
+        )
+        val curList = _liveProfiles.value
+        if (cleaned.globalIndex in curList.indices) {
+            val nextList = curList.toMutableList()
+            nextList[cleaned.globalIndex] = cleaned
+            _liveProfiles.value = nextList
+            hasLocalProfileEdits = true
+        }
+        profileSaveJob?.cancel()
+        profileSaveJob = viewModelScope.launch {
+            delay(150)
+            flushProfilesToDisk()
+        }
+        if (showToast) {
+            _toastEvents.tryEmit("Profile P${(cleaned.globalIndex % 8) + 1} saved")
         }
     }
 
     fun saveAllNotice() {
         viewModelScope.launch {
-            bridge.pushLiveConfigUpdate()
-            broadcastWFullToRelay()
-            _toastEvents.emit("Todos los perfiles guardados")
+            profileSaveJob?.cancel()
+            flushProfilesToDisk()
+            val sent = broadcastWFullToRelay()
+            _toastEvents.emit(
+                if (sent) "Profiles saved and sent to Relay (Kiwi/Lemur)"
+                else "All profiles saved"
+            )
         }
     }
 
     fun clearPersonalData(globalIdx: Int) {
+        val curList = _liveProfiles.value
+        val cur = curList.getOrNull(globalIdx) ?: return
+        val cleared = cur.copy(
+            nie = "",
+            nombre = "",
+            ap1 = "",
+            ap2 = "",
+            fnac = "",
+            pais = SpainCatalog.DEFAULT_PAIS
+        )
+        val nextList = curList.toMutableList()
+        nextList[globalIdx] = cleared
+        _liveProfiles.value = nextList
+        hasLocalProfileEdits = true
         viewModelScope.launch {
-            val cur = uiState.value.profiles.getOrNull(globalIdx) ?: return@launch
-            repo.updateProfile(
-                cur.copy(
-                    nie = "",
-                    nombre = "",
-                    ap1 = "",
-                    ap2 = "",
-                    fnac = "",
-                    pais = SpainCatalog.DEFAULT_PAIS
-                )
-            )
-            bridge.pushLiveConfigUpdate()
-            _toastEvents.emit("Datos personales borrados")
+            profileSaveJob?.cancel()
+            flushProfilesToDisk()
+            _toastEvents.emit("Personal data cleared")
         }
     }
 
-    fun toggleBot(onNavigateToBrowser: (() -> Unit)? = null) {
+    fun toggleBot(onAfterStart: (() -> Unit)? = null) {
         viewModelScope.launch {
-            val next = !uiState.value.botEnabled
-            val cur = uiState.value.profiles.getOrNull(uiState.value.activeGlobalIdx)
-            if (next) {
-                if (cur == null || cur.provinciaText.isBlank() || cur.tramiteText.isBlank()) {
-                    _toastEvents.emit("Selecciona Provincia y Trámite antes de iniciar")
-                    return@launch
-                }
+            profileSaveJob?.cancel()
+            flushProfilesToDisk()
+            val next = !_liveBotEnabled.value
+            val cur = _liveProfiles.value.getOrNull(_liveActiveGlobalIdx.value)
+            if (next && (cur == null || cur.provinciaText.isBlank() || cur.tramiteText.isBlank())) {
+                _toastEvents.emit("Select Province and Procedure before starting")
+                return@launch
             }
+            _liveBotEnabled.value = next
             repo.setBotEnabled(next)
-            bridge.pushLiveConfigUpdate()
 
             val rl = repo.relayConfigFlow.first()
-            if (rl.enabled && rl.role == "W") {
+            val role = rl.role.ifBlank { "W" }
+            if (rl.enabled || rl.localServerEnabled) {
                 if (next && cur != null) {
                     broadcastWFullToRelay()
                     relayManager.sendEvent(
-                        JSONObject().put("type", "START").put("role", "W")
+                        JSONObject().put("type", "START").put("role", role)
                             .put("prov", cur.provinciaText).put("tram", cur.tramiteText)
                             .put("nie", cur.nie).put("gi", cur.globalIndex)
                     )
                 } else if (!next) {
-                    relayManager.sendEvent(JSONObject().put("type", "STOP").put("role", "W"))
+                    relayManager.sendEvent(JSONObject().put("type", "STOP").put("role", role))
                 }
             }
 
             appendLog(
                 AutomationLogEntry(
-                    tag = "BOT",
-                    message = if (next) "Bot INICIADO para P${uiState.value.activeGlobalIdx + 1}" else "Bot DETENIDO",
+                    tag = "RELAY",
+                    message = if (next) "START signal sent via Relay ($role) — open Kiwi/Lemur" else "STOP signal sent via Relay",
                     level = if (next) LogLevel.SUCCESS else LogLevel.WARN
                 )
             )
             if (next) {
-                _reloadWebCommand.emit(ICP_HOME_URL)
-                onNavigateToBrowser?.invoke()
-            } else {
-                _reloadWebCommand.emit(null)
+                onAfterStart?.invoke()
             }
         }
     }
 
-    fun clearCookiesAndReload() {
-        CookieManager.getInstance().removeAllCookies {
-            CookieManager.getInstance().flush()
-            appendLog(AutomationLogEntry(tag = "COOKIES", message = "Cookies borradas y página recargada", level = LogLevel.INFO))
-            _reloadWebCommand.tryEmit(ICP_HOME_URL)
-            _toastEvents.tryEmit("Cookies borradas")
+    fun syncProfilesAndProxyToRelay() {
+        viewModelScope.launch {
+            profileSaveJob?.cancel()
+            flushProfilesToDisk()
+            val sent = broadcastWFullToRelay()
+            val px = repo.proxyStateFlow.first()
+            val rl = repo.relayConfigFlow.first()
+            if (rl.enabled || rl.localServerEnabled) {
+                relayManager.sendEvent(
+                    JSONObject().put("type", "W_PROXY").put("role", rl.role.ifBlank { "W" })
+                        .put("enabled", px.enabled).put("splitEnabled", px.splitEnabled)
+                        .put("reloadNum", px.reloadIdx + 1).put("rawList", px.rawList)
+                )
+            }
+            _toastEvents.emit(
+                if (sent) "Synced with Kiwi / Lemur via Relay"
+                else "Enable Relay Server or connect a Relay first"
+            )
         }
     }
 
-    fun reloadCurrentWeb() {
-        _reloadWebCommand.tryEmit(null)
+    fun sendQuickRelaySignal(type: String) {
+        viewModelScope.launch {
+            val cur = uiState.value.profiles.getOrNull(uiState.value.activeGlobalIdx)
+            val rl = repo.relayConfigFlow.first()
+            val role = rl.role.ifBlank { "W" }
+            val ev = JSONObject().put("type", type).put("role", role)
+            if (cur != null) {
+                ev.put("prov", cur.provinciaText)
+                ev.put("tram", cur.tramiteText)
+                ev.put("nie", cur.nie)
+                ev.put("gi", cur.globalIndex)
+            }
+            val res = relayManager.sendEvent(ev)
+            _toastEvents.emit(
+                if (res.isSuccess) "$type signal sent ($role)"
+                else "Error sending $type: ${res.exceptionOrNull()?.message}"
+            )
+        }
     }
 
-    fun goHomeIcp() {
-        _reloadWebCommand.tryEmit(ICP_HOME_URL)
+    fun toggleLocalRelayServer(enabled: Boolean) {
+        viewModelScope.launch {
+            val cur = repo.relayConfigFlow.first()
+            val next = cur.copy(localServerEnabled = enabled)
+            relayManager.saveAndApply(next)
+            _toastEvents.emit(
+                if (enabled) "Relay Server active on port ${next.localServerPort} (Kiwi/Lemur)"
+                else "Local Relay Server stopped"
+            )
+        }
     }
 
     fun addPhone(number: String) {
@@ -531,24 +618,22 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
     fun saveProxySettings(enabled: Boolean, split: Boolean, reloadNum: Int, rawList: String) {
         viewModelScope.launch {
             proxyManager.saveConfig(enabled, split, reloadNum, rawList)
-            bridge.pushLiveConfigUpdate()
             val rl = repo.relayConfigFlow.first()
-            if (rl.enabled && rl.role == "W") {
+            if (rl.enabled || rl.localServerEnabled) {
                 relayManager.sendEvent(
-                    JSONObject().put("type", "W_PROXY").put("role", "W")
+                    JSONObject().put("type", "W_PROXY").put("role", rl.role.ifBlank { "W" })
                         .put("enabled", enabled).put("splitEnabled", split)
                         .put("reloadNum", reloadNum).put("rawList", rawList)
                 )
             }
-            _toastEvents.emit(if (enabled) "Proxy guardado y aplicado" else "Proxy desactivado")
+            _toastEvents.emit(if (enabled) "Proxy saved and sent to Relay" else "Proxy disabled")
         }
     }
 
     fun rotateProxyNow() {
         viewModelScope.launch {
-            val ok = proxyManager.rotateNow("Rotación manual")
-            bridge.pushLiveConfigUpdate()
-            _toastEvents.emit(if (ok) "Proxy rotado" else "No hay proxies elegibles")
+            val ok = proxyManager.rotateNow("Manual rotation")
+            _toastEvents.emit(if (ok) "Proxy rotated" else "No eligible proxies")
         }
     }
 
@@ -567,30 +652,38 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
     fun saveRelayConfig(cfg: RelayConfigState) {
         viewModelScope.launch {
             relayManager.saveAndApply(cfg)
-            bridge.pushLiveConfigUpdate()
             if (cfg.enabled && cfg.role == "W") {
                 broadcastWFullToRelay()
             }
-            _toastEvents.emit("Configuración Relay aplicada")
+            _toastEvents.emit("Relay settings applied")
         }
     }
 
     fun testRelayPing(url: String, token: String) {
         viewModelScope.launch {
-            val res = relayManager.ping(url, token)
-            _toastEvents.emit(if (res.isSuccess) "Ping Relay OK" else "Error Ping: ${res.exceptionOrNull()?.message}")
+            val target = url.trim().ifBlank {
+                if (uiState.value.relayConfig.localServerEnabled) {
+                    "http://127.0.0.1:${uiState.value.relayConfig.localServerPort}"
+                } else ""
+            }
+            if (target.isEmpty()) {
+                _toastEvents.emit("Enter Relay URL first")
+                return@launch
+            }
+            val res = relayManager.ping(target, token)
+            _toastEvents.emit(if (res.isSuccess) "Relay Ping OK ($target)" else "Ping Error: ${res.exceptionOrNull()?.message}")
         }
     }
 
     fun scanLanRelay(token: String) {
         viewModelScope.launch {
-            _toastEvents.emit("Escaneando red local / Relay...")
+            _toastEvents.emit("Scanning local network / Relay...")
             val found = relayManager.scanLanForRelay(8787, token)
             if (found == null && token.isNotBlank()) {
                 val ntfy = relayManager.discoverViaNtfy(token)
-                _toastEvents.emit(if (ntfy != null) "Relay encontrado: $ntfy" else "Relay nahi mila LAN / internet")
+                _toastEvents.emit(if (ntfy != null) "Relay found: $ntfy" else "Relay not found on LAN / internet")
             } else {
-                _toastEvents.emit(if (found != null) "Relay encontrado: $found" else "No se encontró servidor Relay")
+                _toastEvents.emit(if (found != null) "Relay found: $found" else "Relay server not found")
             }
         }
     }
@@ -598,15 +691,14 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
     fun discoverRelayNtfy(token: String) {
         viewModelScope.launch {
             val found = relayManager.discoverViaNtfy(token)
-            _toastEvents.emit(if (found != null) "Conectado vía Auto-Connect: $found" else "No hay túnel anunciado aún")
+            _toastEvents.emit(if (found != null) "Connected via Auto-Connect: $found" else "No tunnel announced yet")
         }
     }
 
     fun resetRelayMarks() {
         viewModelScope.launch {
             relayMarksManager.resetToDefault()
-            bridge.pushLiveConfigUpdate()
-            _toastEvents.emit("Segundos R-Marks restaurados por defecto")
+            _toastEvents.emit("R-Marks seconds reset to default")
         }
     }
 
@@ -614,7 +706,6 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val next = transform(uiState.value.globalSettings)
             repo.saveGlobalSettings(next)
-            bridge.pushLiveConfigUpdate()
         }
     }
 
@@ -639,33 +730,19 @@ class CitaBotViewModel(application: Application) : AndroidViewModel(application)
                 isTest = true,
                 relayFallbackUrl = uiState.value.relayConfig.url.takeIf { it.isNotBlank() }
             )
-            _toastEvents.emit(res.getOrElse { "Error Telegram: ${it.message}" })
-        }
-    }
-
-    fun captureTestScreenshot() {
-        viewModelScope.launch {
-            val bmp = bridge.captureCurrentPageBitmap()
-            if (bmp == null) {
-                _toastEvents.emit("Abre la pestaña Bot Web primero para capturar")
-                return@launch
-            }
-            val res = notifier.savePngToDownloads(bmp, "CitaTest_${System.currentTimeMillis()}.png")
-            _toastEvents.emit(res.fold(onSuccess = { "Captura guardada en $it" }, onFailure = { "Error captura: ${it.message}" }))
+            _toastEvents.emit(res.getOrElse { "Telegram error: ${it.message}" })
         }
     }
 
     fun resetDoneNies() {
         viewModelScope.launch {
             dataManager.resetDoneAndBadNies()
-            bridge.pushLiveConfigUpdate()
-            _toastEvents.emit("Lista de NIEs completados reiniciada")
+            _toastEvents.emit("Done-NIE list reset")
         }
     }
 
     override fun onCleared() {
         super.onCleared()
-        relayManager.stopLocalServer()
         notifier.shutdown()
     }
 

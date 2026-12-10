@@ -17,17 +17,17 @@ enum class ConClaveMode(val wire: String) {
 
 @Serializable
 enum class RelayRole(val wire: String, val displayLabel: String) {
-    NONE("", "OFF — Apagado / Local"),
+    NONE("", "OFF — Local / Host Only"),
     W("W", "W — Waiter mobile"),
     R("R", "R — Reload mobile"),
-    M("M", "M — Doosra waiter")
+    M("M", "M — Second waiter")
 }
 
 @Serializable
 enum class TramiteCategory(val key: String, val label: String) {
-    POLICIA("policia", "Policía"),
-    EXTRANJERIA("extranjeria", "Extranjería"),
-    REGULARIZACION("regularizacion", "Regularización")
+    POLICIA("policia", "Police"),
+    EXTRANJERIA("extranjeria", "Immigration"),
+    REGULARIZACION("regularizacion", "Regularization")
 }
 
 @Serializable
@@ -79,9 +79,9 @@ data class CitaProfile(
 
 @Serializable
 enum class AppThemeMode(val wire: String, val label: String) {
-    DARK("DARK", "Oscuro"),
-    LIGHT("LIGHT", "Claro"),
-    SYSTEM("SYSTEM", "Sistema")
+    DARK("DARK", "Dark"),
+    LIGHT("LIGHT", "Light"),
+    SYSTEM("SYSTEM", "System")
 }
 
 @Serializable
@@ -173,9 +173,17 @@ data class RelayConfigState(
     val url: String = "",
     val token: String = "",
     val autoConnect: Boolean = true,
-    val localServerEnabled: Boolean = false,
+    val localServerEnabled: Boolean = true,
     val localServerPort: Int = 8787,
     val tunnelUrl: String = ""
+)
+
+@Serializable
+data class RelayPeerInfo(
+    val role: String,
+    val clientIp: String,
+    val lastEndpoint: String,
+    val lastSeenAt: Long
 )
 
 @Serializable
@@ -190,7 +198,8 @@ data class RelayStatusSnapshot(
     val mActiveIdx: Int = -1,
     val autoConnectNote: String = "",
     val serverRunning: Boolean = false,
-    val serverLanUrls: List<String> = emptyList()
+    val serverLanUrls: List<String> = emptyList(),
+    val connectedPeers: List<RelayPeerInfo> = emptyList()
 )
 
 @Serializable

@@ -23,10 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cookie
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -35,17 +35,27 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,7 +63,7 @@ import com.example.ui.theme.LocalPanelColors
 
 @Composable
 fun PanelHeaderBanner(
-    onClearCookies: () -> Unit,
+    onSyncRelay: () -> Unit,
     onToggleTheme: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -74,7 +84,7 @@ fun PanelHeaderBanner(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "🇪🇸 Cita Bot v3.0 — Policía · Extranjería · Regularización",
+                text = "🇪🇸 Cita Bot v3.0 — Police · Immigration · Regularization",
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
@@ -114,31 +124,31 @@ fun PanelHeaderBanner(
                     }
                 }
                 Surface(
-                    onClick = onClearCookies,
+                    onClick = onSyncRelay,
                     color = Color.Black.copy(alpha = 0.28f),
                     shape = RoundedCornerShape(8.dp),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                    modifier = Modifier.testTag("panel_clear_cookies_btn")
+                    modifier = Modifier.testTag("panel_sync_relay_btn")
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            Icons.Default.Cookie,
-                            contentDescription = "Borrar cookies",
-                            tint = Color(0xFFFBBF24),
+                            Icons.Default.Sync,
+                            contentDescription = "Sync with Kiwi / Lemur Relay",
+                            tint = Color(0xFF34D399),
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text("Cookies", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Sync", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
         Spacer(Modifier.height(3.dp))
         Text(
-            text = "8 Perfiles — 4 Persons (Fahad·Tayyab·Adnan·Waqar) × 8 Profiles Each · Siguiente Delay",
+            text = "8 Profiles — 4 Persons (Fahad·Tayyab·Adnan·Waqar) × 8 Profiles Each · Next Delay",
             color = Color.White.copy(alpha = 0.85f),
             fontSize = 11.sp,
             maxLines = 1,
@@ -151,11 +161,11 @@ fun PanelHeaderBanner(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            HeaderBadgePill("🚓 POLICÍA", pc.emerald)
-            HeaderBadgePill("🏛 EXTRANJERÍA", pc.blueAccent)
+            HeaderBadgePill("🚓 POLICE", pc.emerald)
+            HeaderBadgePill("🏛 IMMIGRATION", pc.blueAccent)
             HeaderBadgePill("📜 REGULAR.", pc.violet)
             HeaderBadgePill("✓ CAPTCHA", pc.amber)
-            HeaderBadgePill("✓ LIBRE+SÍ", pc.red)
+            HeaderBadgePill("✓ LIBRE+YES", pc.red)
         }
     }
 }
@@ -247,50 +257,108 @@ fun PanelDarkTextField(
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else 6,
     numericOnly: Boolean = false,
+    uppercase: Boolean = false,
     monospace: Boolean = false,
+    keyboardType: KeyboardType = if (numericOnly) KeyboardType.Number else KeyboardType.Text,
     testTag: String = ""
 ) {
     val pc = LocalPanelColors.current
     val shape = RoundedCornerShape(8.dp)
-    Box(
+    val focusRequester = remember { FocusRequester() }
+    var textFieldValue by remember {
+        mutableStateOf(TextFieldValue(text = value, selection = TextRange(value.length)))
+    }
+    var lastEmitted by remember { mutableStateOf(value) }
+
+    LaunchedEffect(value) {
+        if (value != textFieldValue.text && value != lastEmitted) {
+            lastEmitted = value
+            textFieldValue = TextFieldValue(
+                text = value,
+                selection = TextRange(value.length)
+            )
+        } else if (value == lastEmitted && textFieldValue.text != value) {
+            textFieldValue = textFieldValue.copy(
+                text = value,
+                selection = TextRange(
+                    textFieldValue.selection.start.coerceIn(0, value.length),
+                    textFieldValue.selection.end.coerceIn(0, value.length)
+                )
+            )
+        }
+    }
+
+    val effectiveKeyboardOptions = when {
+        numericOnly -> KeyboardOptions(keyboardType = KeyboardType.Number)
+        uppercase -> KeyboardOptions(
+            keyboardType = keyboardType,
+            capitalization = KeyboardCapitalization.Characters
+        )
+        else -> KeyboardOptions(keyboardType = keyboardType)
+    }
+
+    BasicTextField(
+        value = textFieldValue,
+        onValueChange = { next ->
+            val filtered = if (numericOnly) next.text.filter { it.isDigit() } else next.text
+            val normalized = if (uppercase) filtered.uppercase() else filtered
+            val adjustedSelection = if (normalized.length != next.text.length) {
+                val clamped = normalized.length.coerceAtLeast(0)
+                TextRange(
+                    next.selection.start.coerceIn(0, clamped),
+                    next.selection.end.coerceIn(0, clamped)
+                )
+            } else {
+                next.selection
+            }
+            textFieldValue = next.copy(
+                text = normalized,
+                selection = adjustedSelection
+            )
+            if (normalized != lastEmitted) {
+                lastEmitted = normalized
+                onValueChange(normalized)
+            }
+        },
+        singleLine = singleLine,
+        minLines = minLines,
+        maxLines = maxLines,
+        keyboardOptions = effectiveKeyboardOptions,
+        textStyle = TextStyle(
+            color = pc.textPrimary,
+            fontSize = 13.sp,
+            fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default
+        ),
+        cursorBrush = SolidColor(pc.cyanBright),
         modifier = modifier
+            .focusRequester(focusRequester)
             .clip(shape)
             .background(pc.inputBg)
             .border(1.dp, pc.inputBorder, shape)
-            .heightIn(min = if (singleLine) 40.dp else 90.dp)
-            .padding(horizontal = 10.dp, vertical = 9.dp)
+            .heightIn(min = if (singleLine) 44.dp else 96.dp)
+            .clickable { focusRequester.requestFocus() }
             .then(if (testTag.isNotEmpty()) Modifier.testTag(testTag) else Modifier),
-        contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart
-    ) {
-        if (value.isEmpty() && placeholder.isNotEmpty()) {
-            Text(
-                text = placeholder,
-                color = pc.textDim,
-                fontSize = 12.sp,
-                fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
-                maxLines = if (singleLine) 1 else 2,
-                overflow = TextOverflow.Ellipsis
-            )
+        decorationBox = { innerTextField ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart
+            ) {
+                if (textFieldValue.text.isEmpty() && placeholder.isNotEmpty()) {
+                    Text(
+                        text = placeholder,
+                        color = pc.textDim,
+                        fontSize = 12.sp,
+                        fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
+                        maxLines = if (singleLine) 1 else 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                innerTextField()
+            }
         }
-        BasicTextField(
-            value = value,
-            onValueChange = { next ->
-                if (numericOnly) onValueChange(next.filter { it.isDigit() })
-                else onValueChange(next)
-            },
-            singleLine = singleLine,
-            minLines = minLines,
-            maxLines = maxLines,
-            keyboardOptions = if (numericOnly) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
-            textStyle = TextStyle(
-                color = pc.textPrimary,
-                fontSize = 12.sp,
-                fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default
-            ),
-            cursorBrush = SolidColor(pc.cyanBright),
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
+    )
 }
 
 @Composable

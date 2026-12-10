@@ -1,10 +1,10 @@
 package com.example.engine
 
 import android.content.Context
-import android.net.wifi.WifiManager
 import android.util.Log
 import com.example.data.AppPreferencesRepository
 import com.example.domain.model.RelayConfigState
+import com.example.domain.model.RelayPeerInfo
 import com.example.domain.model.RelayStatusSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,8 +37,10 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -64,7 +66,7 @@ class RelayManager(
     private val _status = MutableStateFlow(RelayStatusSnapshot())
     val status: StateFlow<RelayStatusSnapshot> = _status.asStateFlow()
 
-    private val _incomingEvents = MutableSharedFlow<JSONObject>(extraBufferCapacity = 64)
+    private val _incomingEvents = MutableSharedFlow<JSONObject>(extraBufferCapacity = 128)
     val incomingEvents: SharedFlow<JSONObject> = _incomingEvents.asSharedFlow()
 
     private var pollJob: Job? = null
@@ -77,11 +79,12 @@ class RelayManager(
     @Volatile
     private var sinceSeq: Int = 0
 
-    // Embedded relay server state (compatible with termux/relay.py)
+    // Embedded relay server state (100% compatible with termux/relay.py & Kiwi/Lemur extension relay.js)
     private val serverEvents = CopyOnWriteArrayList<JSONObject>()
     private val serverLast = mutableMapOf<String, JSONObject>()
+    private val peerMap = ConcurrentHashMap<String, RelayPeerInfo>()
     private var serverSeq = 0
-    private val serverLock = Any()
+    private val serverLock = Object()
 
     init {
         scope.launch {
@@ -97,24 +100,40 @@ class RelayManager(
 
     fun applyConfig(cfg: RelayConfigState) {
         stopClient()
-        if (cfg.localServerEnabled && cfg.role == "R") {
+        val lanIps = getLocalLanIps()
+        val lanUrls = lanIps.map { "http://$it:${cfg.localServerPort}" }
+
+        if (cfg.localServerEnabled) {
             startLocalServer(cfg.localServerPort, cfg.token)
         } else {
             stopLocalServer()
         }
 
+        val shouldKeepService = cfg.localServerEnabled || (cfg.enabled && cfg.role.isNotBlank())
+        RelayForegroundService.sync(
+            context = context,
+            active = shouldKeepService,
+            title = if (cfg.localServerEnabled) "CitaBot Relay Host (:${cfg.localServerPort})" else "CitaBot Relay (${cfg.role})",
+            text = lanUrls.firstOrNull() ?: "http://127.0.0.1:${cfg.localServerPort}"
+        )
+
         if (!cfg.enabled || cfg.role.isBlank()) {
-            _status.value = RelayStatusSnapshot(
-                state = "off",
-                text = "Relay desactivado",
+            _status.value = _status.value.copy(
+                state = if (cfg.localServerEnabled) "ok" else "off",
+                text = if (cfg.localServerEnabled) {
+                    "🟢 Relay Server ready (Port ${cfg.localServerPort}) — connect Kiwi/Lemur to http://127.0.0.1:${cfg.localServerPort}"
+                } else {
+                    "Relay disabled"
+                },
                 role = cfg.role,
-                serverRunning = cfg.localServerEnabled && cfg.role == "R",
-                serverLanUrls = getLocalLanIps().map { "http://$it:${cfg.localServerPort}" }
+                serverRunning = cfg.localServerEnabled,
+                serverLanUrls = lanUrls,
+                connectedPeers = snapshotActivePeers()
             )
             return
         }
 
-        if (cfg.url.isBlank() && cfg.localServerEnabled && cfg.role == "R") {
+        if (cfg.url.isBlank() && cfg.localServerEnabled) {
             val selfCfg = cfg.copy(url = "http://127.0.0.1:${cfg.localServerPort}")
             startClient(selfCfg)
         } else if (cfg.url.isNotBlank()) {
@@ -141,7 +160,7 @@ class RelayManager(
     private fun startClient(cfg: RelayConfigState) {
         _status.value = _status.value.copy(
             state = "connecting",
-            text = "Conectando (${cfg.role}) a ${cfg.url}...",
+            text = "Connecting (${cfg.role}) to ${cfg.url}...",
             role = cfg.role
         )
         pollJob = scope.launch {
@@ -187,7 +206,8 @@ class RelayManager(
                                         state = "ok",
                                         text = "🟢 Relay OK (${cfg.role}) · $base · seq #$sinceSeq",
                                         sinceSeq = sinceSeq,
-                                        lastEventSummary = "$t (${ev.optString("role")})"
+                                        lastEventSummary = "$t (${ev.optString("role")})",
+                                        connectedPeers = snapshotActivePeers()
                                     )
                                 }
                             }
@@ -195,7 +215,8 @@ class RelayManager(
                                 state = "ok",
                                 text = "🟢 Relay OK (${cfg.role}) · $base",
                                 role = cfg.role,
-                                sinceSeq = sinceSeq
+                                sinceSeq = sinceSeq,
+                                connectedPeers = snapshotActivePeers()
                             )
                         } else {
                             errCount++
@@ -211,7 +232,7 @@ class RelayManager(
                     val errMsg = e.message ?: "connection error"
                     _status.value = _status.value.copy(
                         state = "err",
-                        text = "❌ relay nahi mila: $errMsg · URL $base · role ${cfg.role}"
+                        text = "❌ relay not found: $errMsg · URL $base · role ${cfg.role}"
                     )
                     if (cfg.autoConnect && cfg.token.isNotBlank() && errCount >= 2) {
                         val found = discoverViaNtfy(cfg.token, saveConfig = false)
@@ -272,12 +293,14 @@ class RelayManager(
     suspend fun sendEvent(eventJson: JSONObject): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val cfg = repo.relayConfigFlow.first()
-            if (!cfg.enabled) return@runCatching
+            if (!cfg.enabled && !cfg.localServerEnabled) return@runCatching
             val base = cfg.url.trim().trimEnd('/').ifBlank {
                 if (cfg.localServerEnabled) "http://127.0.0.1:${cfg.localServerPort}" else ""
             }
-            if (base.isEmpty()) error("URL de Relay vacía")
-            if (!eventJson.has("role")) eventJson.put("role", cfg.role)
+            if (base.isEmpty()) error("Empty Relay URL")
+            if (!eventJson.has("role")) {
+                eventJson.put("role", cfg.role.ifBlank { "W" })
+            }
             val req = Request.Builder()
                 .url("$base/event")
                 .apply { if (cfg.token.isNotBlank()) header("X-Token", cfg.token) }
@@ -353,7 +376,7 @@ class RelayManager(
         }.getOrNull()
     }
 
-    // ── Embedded HTTP Relay Server (optional R-role self-host without Termux) ──
+    // ── Embedded HTTP Relay Server (Replaces Termux relay.py for Kiwi & Lemur Browser Extensions) ──
     fun startLocalServer(port: Int, token: String) {
         stopLocalServer()
         val lanIps = getLocalLanIps()
@@ -385,23 +408,47 @@ class RelayManager(
         _status.value = _status.value.copy(serverRunning = false)
     }
 
+    private fun recordPeer(roleRaw: String, clientIp: String, endpoint: String) {
+        val role = roleRaw.trim().uppercase().ifBlank { "?" }
+        val key = "$role|$clientIp"
+        peerMap[key] = RelayPeerInfo(
+            role = role,
+            clientIp = clientIp,
+            lastEndpoint = endpoint,
+            lastSeenAt = System.currentTimeMillis()
+        )
+        _status.value = _status.value.copy(connectedPeers = snapshotActivePeers())
+    }
+
+    private fun snapshotActivePeers(): List<RelayPeerInfo> {
+        val cutoff = System.currentTimeMillis() - 120_000L
+        return peerMap.values
+            .filter { it.lastSeenAt >= cutoff }
+            .sortedByDescending { it.lastSeenAt }
+    }
+
     private fun handleClientSocket(sock: Socket, token: String) {
         sock.use { s ->
+            val clientIp = s.inetAddress?.hostAddress ?: "unknown"
             val reader = BufferedReader(InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8))
             val requestLine = reader.readLine() ?: return
             val parts = requestLine.split(" ")
             if (parts.size < 2) return
-            val method = parts[0]
+            val method = parts[0].uppercase()
             val target = parts[1]
             val path = target.substringBefore("?")
             val queryStr = target.substringAfter("?", "")
             val params = queryStr.split("&").mapNotNull {
                 val kv = it.split("=", limit = 2)
-                if (kv.size == 2) kv[0] to kv[1] else null
+                if (kv.size == 2) {
+                    val k = runCatching { URLDecoder.decode(kv[0], "UTF-8") }.getOrDefault(kv[0])
+                    val v = runCatching { URLDecoder.decode(kv[1], "UTF-8") }.getOrDefault(kv[1])
+                    k to v
+                } else null
             }.toMap()
 
             var contentLength = 0
-            var reqToken = ""
+            var reqToken = params["token"].orEmpty()
             while (true) {
                 val h = reader.readLine() ?: break
                 if (h.isEmpty()) break
@@ -412,6 +459,11 @@ class RelayManager(
                     if (k == "content-length") contentLength = v.toIntOrNull() ?: 0
                     if (k == "x-token") reqToken = v
                 }
+            }
+
+            if (method == "OPTIONS") {
+                writeOptionsNoContent(s.getOutputStream())
+                return
             }
 
             if (token.isNotBlank() && reqToken != token && path != "/ping") {
@@ -432,20 +484,32 @@ class RelayManager(
 
             when {
                 method == "GET" && path == "/ping" -> {
-                    writeHttp(s.getOutputStream(), 200, """{"ok":true,"app":"CitaBotAndroid","seq":$serverSeq}""")
+                    val role = params["role"].orEmpty()
+                    if (role.isNotBlank()) recordPeer(role, clientIp, "/ping")
+                    val peersCount = snapshotActivePeers().size
+                    writeHttp(
+                        s.getOutputStream(),
+                        200,
+                        """{"ok":true,"app":"CitaBotAndroid","seq":$serverSeq,"peers":$peersCount}"""
+                    )
                 }
                 method == "GET" && path == "/state" -> {
+                    params["role"]?.takeIf { it.isNotBlank() }?.let { recordPeer(it, clientIp, "/state") }
                     val payload = synchronized(serverLock) { buildServerStateJson() }
                     writeHttp(s.getOutputStream(), 200, payload.toString())
                 }
                 method == "GET" && path == "/events" -> {
+                    val role = params["role"].orEmpty()
+                    if (role.isNotBlank()) recordPeer(role, clientIp, "/events")
                     val since = params["since"]?.toIntOrNull() ?: 0
                     val waitSec = (params["wait"]?.toIntOrNull() ?: 20).coerceIn(0, 25)
                     val deadline = System.currentTimeMillis() + waitSec * 1000L
-                    while (System.currentTimeMillis() < deadline) {
-                        val hasNew = synchronized(serverLock) { serverSeq > since }
-                        if (hasNew) break
-                        Thread.sleep(200)
+                    synchronized(serverLock) {
+                        while (serverSeq <= since && System.currentTimeMillis() < deadline) {
+                            val rem = deadline - System.currentTimeMillis()
+                            if (rem <= 0) break
+                            runCatching { serverLock.wait(rem.coerceAtMost(250L)) }
+                        }
                     }
                     val respObj = synchronized(serverLock) {
                         val evs = JSONArray()
@@ -470,6 +534,8 @@ class RelayManager(
                         writeHttp(s.getOutputStream(), 400, """{"ok":false,"error":"bad json"}""")
                         return
                     }
+                    val role = ev.optString("role")
+                    if (role.isNotBlank()) recordPeer(role, clientIp, "/event:${ev.optString("type")}")
                     synchronized(serverLock) {
                         serverSeq++
                         ev.put("seq", serverSeq)
@@ -478,8 +544,31 @@ class RelayManager(
                         while (serverEvents.size > 150) serverEvents.removeAt(0)
                         val t = ev.optString("type")
                         if (t.isNotEmpty()) serverLast[t] = ev
+                        serverLock.notifyAll()
                     }
+                    scope.launch { _incomingEvents.emit(ev) }
                     writeHttp(s.getOutputStream(), 200, """{"ok":true,"seq":$serverSeq}""")
+                }
+                method == "POST" && path == "/tg" -> {
+                    val bodyObj = runCatching { JSONObject(bodyChars) }.getOrNull()
+                    if (bodyObj == null) {
+                        writeHttp(s.getOutputStream(), 400, """{"ok":false,"error":"bad json"}""")
+                        return
+                    }
+                    val tk = bodyObj.optString("token")
+                    val chat = bodyObj.optString("chat_id")
+                    val text = bodyObj.optString("text")
+                    val parseMode = bodyObj.optString("parse_mode", "HTML")
+                    if (tk.isBlank() || chat.isBlank() || text.isBlank()) {
+                        writeHttp(s.getOutputStream(), 400, """{"ok":false,"error":"missing telegram params"}""")
+                        return
+                    }
+                    val tgRes = forwardTelegramMessage(tk, chat, text, parseMode)
+                    if (tgRes.isSuccess) {
+                        writeHttp(s.getOutputStream(), 200, tgRes.getOrDefault("""{"ok":true}"""))
+                    } else {
+                        writeHttp(s.getOutputStream(), 502, """{"ok":false,"error":"${tgRes.exceptionOrNull()?.message}"}""")
+                    }
                 }
                 else -> {
                     writeHttp(s.getOutputStream(), 404, """{"ok":false,"error":"not found"}""")
@@ -487,6 +576,24 @@ class RelayManager(
             }
         }
     }
+
+    private fun forwardTelegramMessage(token: String, chatId: String, text: String, parseMode: String): Result<String> =
+        runCatching {
+            val payload = JSONObject().apply {
+                put("chat_id", chatId)
+                put("text", text)
+                if (parseMode.isNotBlank()) put("parse_mode", parseMode)
+            }.toString()
+            val req = Request.Builder()
+                .url("https://api.telegram.org/bot$token/sendMessage")
+                .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            shortClient.newCall(req).execute().use { r ->
+                val raw = r.body?.string().orEmpty()
+                if (!r.isSuccessful) error("TG HTTP ${r.code}")
+                raw
+            }
+        }
 
     private fun buildServerLastJson(): JSONObject {
         val now = System.currentTimeMillis()
@@ -505,6 +612,17 @@ class RelayManager(
         put("last", buildServerLastJson())
     }
 
+    private fun writeOptionsNoContent(out: OutputStream) {
+        val headers = "HTTP/1.1 204 No Content\r\n" +
+            "Access-Control-Allow-Origin: *\r\n" +
+            "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
+            "Access-Control-Allow-Headers: Content-Type, X-Token, Accept\r\n" +
+            "Access-Control-Max-Age: 86400\r\n" +
+            "Connection: close\r\n\r\n"
+        out.write(headers.toByteArray(StandardCharsets.US_ASCII))
+        out.flush()
+    }
+
     private fun writeHttp(out: OutputStream, code: Int, jsonBody: String) {
         val bytes = jsonBody.toByteArray(StandardCharsets.UTF_8)
         val statusText = if (code == 200) "OK" else "Error"
@@ -512,6 +630,8 @@ class RelayManager(
             "Content-Type: application/json; charset=utf-8\r\n" +
             "Content-Length: ${bytes.size}\r\n" +
             "Access-Control-Allow-Origin: *\r\n" +
+            "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
+            "Access-Control-Allow-Headers: Content-Type, X-Token, Accept\r\n" +
             "Connection: close\r\n\r\n"
         out.write(headers.toByteArray(StandardCharsets.US_ASCII))
         out.write(bytes)

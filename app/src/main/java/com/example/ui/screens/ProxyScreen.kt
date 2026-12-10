@@ -90,21 +90,21 @@ fun ProxyScreen(
                         Icon(Icons.Default.VpnLock, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = if (state.proxyStatus.enabled) "Proxy ACTIVO (${state.proxyStatus.mode.uppercase()})"
-                            else "Proxy DESACTIVADO (Conexión Directa)",
+                            text = if (state.proxyStatus.enabled) "Proxy ACTIVE (${state.proxyStatus.mode.uppercase()})"
+                            else "Proxy DISABLED (Direct Connection)",
                             style = MaterialTheme.typography.titleMedium
                         )
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text("Conectado: ${state.proxyStatus.curLabel} (${state.proxyStatus.curUses}/${state.proxyStatus.limit})", style = MaterialTheme.typography.bodyMedium)
+                    Text("Current: ${state.proxyStatus.curLabel} (${state.proxyStatus.curUses}/${state.proxyStatus.limit})", style = MaterialTheme.typography.bodyMedium)
                     Text("Reload IP: ${state.proxyStatus.reloadLabel}", style = MaterialTheme.typography.bodyMedium)
                     if (state.proxyStatus.bookLabel.isNotBlank()) {
                         Text("Booking IP: ${state.proxyStatus.bookLabel} (${state.proxyStatus.bookUses}/${state.proxyStatus.limit})", style = MaterialTheme.typography.bodyMedium)
                     }
                     if (state.proxyStatus.verifiedIp.isNotBlank()) {
-                        Text("IP Salida verificada: ${state.proxyStatus.verifiedIp}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
+                        Text("Verified Exit IP: ${state.proxyStatus.verifiedIp}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
                     }
-                    Text("Pool agotados (5x): ${state.proxyStatus.pool}", style = MaterialTheme.typography.bodyMedium)
+                    Text("Exhausted pool (5x): ${state.proxyStatus.pool}", style = MaterialTheme.typography.bodyMedium)
                     if (state.proxyStatus.lastError.isNotBlank()) {
                         Text(state.proxyStatus.lastError, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                     }
@@ -126,8 +126,8 @@ fun ProxyScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Activar Proxy (Oxylabs / HTTP)", style = MaterialTheme.typography.titleMedium)
-                            Text("Aplica reglas ProxyController al WebView", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Enable Proxy (Oxylabs / HTTP)", style = MaterialTheme.typography.titleMedium)
+                            Text("Syncs proxy settings to Kiwi & Lemur via W_PROXY Relay", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = enabled,
@@ -143,8 +143,8 @@ fun ProxyScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Separar IP Reload / Booking", style = MaterialTheme.typography.titleMedium)
-                            Text("Usa IP # específica para recargas y reserva limpia para Solicitar", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Split Reload / Booking IP", style = MaterialTheme.typography.titleMedium)
+                            Text("Use dedicated IP # for reloads and clean IP for booking", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = splitEnabled,
@@ -157,7 +157,7 @@ fun ProxyScreen(
                     OutlinedTextField(
                         value = reloadNumText,
                         onValueChange = { reloadNumText = it.filter { c -> c.isDigit() } },
-                        label = { Text("Índice IP Reload (#1..N)") },
+                        label = { Text("Reload IP Index (#1..N)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier
@@ -169,7 +169,7 @@ fun ProxyScreen(
                     OutlinedTextField(
                         value = rawList,
                         onValueChange = { rawList = it },
-                        label = { Text("Lista de Proxies (host:port:user:pass o user:pass@host:port)") },
+                        label = { Text("Proxy List (host:port:user:pass or user:pass@host:port)") },
                         minLines = 6,
                         maxLines = 10,
                         modifier = Modifier
@@ -193,7 +193,7 @@ fun ProxyScreen(
                         ) {
                             Icon(Icons.Default.Save, null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Guardar")
+                            Text("Save")
                         }
                         OutlinedButton(
                             onClick = onRotateProxy,
@@ -203,7 +203,7 @@ fun ProxyScreen(
                         ) {
                             Icon(Icons.Default.Autorenew, null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Rotar IP")
+                            Text("Rotate IP")
                         }
                     }
                 }
@@ -218,13 +218,13 @@ fun ProxyScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text("Probador en Lote (IP + Portal ICP)", style = MaterialTheme.typography.titleMedium)
+                    Text("Batch Proxy Tester (Exit IP + ICP Portal)", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = testStartText,
                             onValueChange = { testStartText = it.filter { c -> c.isDigit() } },
-                            label = { Text("Desde #") },
+                            label = { Text("From #") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f)
@@ -232,7 +232,7 @@ fun ProxyScreen(
                         OutlinedTextField(
                             value = testCountText,
                             onValueChange = { testCountText = it.filter { c -> c.isDigit() } },
-                            label = { Text("Cantidad (1-40)") },
+                            label = { Text("Count (1-40)") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f)
@@ -252,7 +252,7 @@ fun ProxyScreen(
                     ) {
                         Icon(Icons.Default.NetworkCheck, null)
                         Spacer(Modifier.width(6.dp))
-                        Text(if (state.proxyTesting) "Probando..." else "Probar Proxies")
+                        Text(if (state.proxyTesting) "Testing..." else "Test Proxies")
                     }
 
                     if (state.proxyTesting) {
@@ -278,7 +278,7 @@ fun ProxyScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("#${res.index} ${res.hostPort}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                                     Text(
-                                        text = if (res.ok) "IP: ${res.exitIp} · Portal: ${if (res.portalOk) "OK" else "Bloqueado"} · ${res.latencyMs}ms"
+                                        text = if (res.ok) "IP: ${res.exitIp} · Portal: ${if (res.portalOk) "OK" else "Blocked"} · ${res.latencyMs}ms"
                                         else res.error,
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant

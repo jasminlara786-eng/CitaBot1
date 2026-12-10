@@ -1,10 +1,6 @@
 package com.example.engine
 
 import android.content.Context
-import android.util.Log
-import androidx.webkit.ProxyConfig
-import androidx.webkit.ProxyController
-import androidx.webkit.WebViewFeature
 import com.example.data.AppPreferencesRepository
 import com.example.domain.catalog.SpainCatalog
 import com.example.domain.model.ProxyConfigState
@@ -60,7 +56,7 @@ class ProxyManager(
     init {
         scope.launch {
             val st = repo.proxyStateFlow.first()
-            applyStateAndPublish(st, reason = "Inicio", verifyIp = false)
+            applyStateAndPublish(st, reason = "Startup", verifyIp = false)
         }
     }
 
@@ -157,10 +153,10 @@ class ProxyManager(
             seedVer = SpainCatalog.DEFAULT_PROXY_SEED_VER
         )
         repo.saveProxyState(updated)
-        applyStateAndPublish(updated, reason = if (enabled) "Guardado" else "Proxy OFF", verifyIp = enabled)
+        applyStateAndPublish(updated, reason = if (enabled) "Saved" else "Proxy OFF", verifyIp = enabled)
     }
 
-    suspend fun rotateNow(reason: String = "Rotación manual"): Boolean {
+    suspend fun rotateNow(reason: String = "Manual rotation"): Boolean {
         val cur = ensureDayFresh(repo.proxyStateFlow.first())
         val list = parseList(cur.rawList)
         if (!cur.enabled || list.isEmpty()) return false
@@ -230,7 +226,7 @@ class ProxyManager(
         }
         val updated = cur.copy(counts = newCounts, exhausted = exhausted, bookIdx = nextBook)
         repo.saveProxyState(updated)
-        applyStateAndPublish(updated, reason = "Uso IP $n/$PX_DAILY_LIMIT", verifyIp = false)
+        applyStateAndPublish(updated, reason = "IP use $n/$PX_DAILY_LIMIT", verifyIp = false)
         return n
     }
 
@@ -244,7 +240,7 @@ class ProxyManager(
         blocked[entry.id] = System.currentTimeMillis() + BLOCK_TTL_MS
         val updated = cur.copy(blocked = blocked)
         repo.saveProxyState(updated)
-        return rotateNow("Bloqueo ($reason)")
+        return rotateNow("Blocked ($reason)")
     }
 
     suspend fun recordClaveFail(): Boolean {
@@ -318,27 +314,6 @@ class ProxyManager(
 
         activeProxyEntry = active
         var proxyOk = true
-
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
-            val controller = ProxyController.getInstance()
-            if (active != null) {
-                val cfg = ProxyConfig.Builder()
-                    .addProxyRule("http://${active.host}:${active.port}")
-                    .addDirect()
-                    .bypassSimpleHostnames()
-                    .build()
-                runCatching {
-                    controller.setProxyOverride(cfg, executor) {}
-                }.onFailure {
-                    Log.e("ProxyManager", "setProxyOverride failed", it)
-                    proxyOk = false
-                }
-            } else {
-                runCatching {
-                    controller.clearProxyOverride(executor) {}
-                }
-            }
-        }
 
         val verified = if (verifyIp && active != null) {
             withContext(Dispatchers.IO) { checkExitIp(active).getOrElse { "" } }

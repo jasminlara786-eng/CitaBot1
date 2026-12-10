@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DashboardCustomize
-import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VpnLock
@@ -61,7 +61,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.domain.model.AppThemeMode
 import com.example.ui.CitaBotViewModel
 import com.example.ui.CitaUiState
-import com.example.ui.screens.BrowserScreen
+import com.example.ui.screens.KiwiLemurConnectScreen
 import com.example.ui.screens.PanelScreen
 import com.example.ui.screens.ProxyScreen
 import com.example.ui.screens.RelaySettingsScreen
@@ -69,7 +69,7 @@ import com.example.ui.theme.CitaBotTheme
 import kotlinx.serialization.Serializable
 
 @Serializable data object PanelRoute
-@Serializable data object BrowserRoute
+@Serializable data object KiwiLemurRoute
 @Serializable data object ProxyRoute
 @Serializable data object RelaySettingsRoute
 
@@ -156,7 +156,7 @@ private fun CitaBotApp(
     val destinations = remember {
         listOf(
             NavDest(PanelRoute, R.string.nav_panel, Icons.Default.DashboardCustomize, "nav_panel"),
-            NavDest(BrowserRoute, R.string.nav_browser, Icons.Default.Language, "nav_browser"),
+            NavDest(KiwiLemurRoute, R.string.nav_browser, Icons.Default.Extension, "nav_kiwi_lemur"),
             NavDest(ProxyRoute, R.string.nav_proxy, Icons.Default.VpnLock, "nav_proxy"),
             NavDest(RelaySettingsRoute, R.string.nav_relay, Icons.Default.Tune, "nav_relay")
         )
@@ -186,7 +186,7 @@ private fun CitaBotApp(
                     ) {
                         Icon(
                             imageVector = if (isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
-                            contentDescription = if (isDarkTheme) "Cambiar a tema claro" else "Cambiar a tema oscuro"
+                            contentDescription = if (isDarkTheme) "Switch to light theme" else "Switch to dark theme"
                         )
                     }
                 },
@@ -246,9 +246,9 @@ private fun CitaBotApp(
                         onSaveAll = viewModel::saveAllNotice,
                         onClearPersonal = viewModel::clearPersonalData,
                         onToggleBot = {
-                            viewModel.toggleBot { navigateTo(BrowserRoute) }
+                            viewModel.toggleBot { navigateTo(KiwiLemurRoute) }
                         },
-                        onClearCookies = viewModel::clearCookiesAndReload,
+                        onSyncRelay = viewModel::syncProfilesAndProxyToRelay,
                         onAddPhone = viewModel::addPhone,
                         onRemovePhone = viewModel::removePhone,
                         onAddEmail = viewModel::addEmail,
@@ -265,48 +265,18 @@ private fun CitaBotApp(
                         onUpdateGlobalSettings = viewModel::updateGlobalSettings,
                         onTestTelegram = viewModel::sendTestTelegramCard,
                         onResetDoneNies = viewModel::resetDoneNies,
-                        onTestScreenshot = viewModel::captureTestScreenshot,
-                        onReloadNow = {
-                            viewModel.reloadCurrentWeb()
-                            navigateTo(BrowserRoute)
-                        }
+                        onOpenKiwiLemur = { navigateTo(KiwiLemurRoute) }
                     )
                 }
-                composable<BrowserRoute> {
-                    BrowserScreen(
+                composable<KiwiLemurRoute> {
+                    KiwiLemurConnectScreen(
                         state = state,
-                        bridge = viewModel.bridge,
-                        proxyManager = viewModel.proxyManager,
-                        reloadCommands = viewModel.reloadWebCommand,
-                        onUrlChanged = viewModel::updateWebUrl,
-                        onLog = viewModel::appendLog,
-                        onCertErrorLogged = viewModel::recordCertFixLog,
-                        onToggleBot = { viewModel.toggleBot() },
-                        onReload = viewModel::reloadCurrentWeb,
-                        onGoHome = viewModel::goHomeIcp,
-                        onClearCookies = viewModel::clearCookiesAndReload,
-                        onTestShot = viewModel::captureTestScreenshot,
-                        onResetDoneNies = viewModel::resetDoneNies,
-                        onSelectPerson = viewModel::selectPerson,
-                        onSelectSubProfile = viewModel::selectSubProfile,
-                        onUpdateProfile = { p -> viewModel.saveProfile(p, showToast = false) },
-                        onSaveAll = viewModel::saveAllNotice,
-                        onClearPersonal = viewModel::clearPersonalData,
-                        onAddPhone = viewModel::addPhone,
-                        onRemovePhone = viewModel::removePhone,
-                        onAddEmail = viewModel::addEmail,
-                        onRemoveEmail = viewModel::removeEmail,
-                        onAddOficina2 = viewModel::addOficinaForProv,
-                        onRemoveOficina2 = viewModel::removeOficinaForProv,
-                        onSaveProxy = viewModel::saveProxySettings,
-                        onRotateProxy = viewModel::rotateProxyNow,
-                        onTestProxyBatch = viewModel::runProxyBatchTest,
+                        onToggleLocalServer = viewModel::toggleLocalRelayServer,
                         onSaveRelay = viewModel::saveRelayConfig,
-                        onTestRelayPing = viewModel::testRelayPing,
-                        onScanLanRelay = viewModel::scanLanRelay,
-                        onResetRelayMarks = viewModel::resetRelayMarks,
-                        onUpdateGlobalSettings = viewModel::updateGlobalSettings,
-                        onTestTelegram = viewModel::sendTestTelegramCard
+                        onSyncToRelay = viewModel::syncProfilesAndProxyToRelay,
+                        onSendRelaySignal = viewModel::sendQuickRelaySignal,
+                        onTestPing = viewModel::testRelayPing,
+                        onShowNotice = viewModel::showNotice
                     )
                 }
                 composable<ProxyRoute> {
@@ -328,10 +298,7 @@ private fun CitaBotApp(
                         onDiscoverNtfy = viewModel::discoverRelayNtfy,
                         onResetMarks = viewModel::resetRelayMarks,
                         onUpdateGlobalSettings = viewModel::updateGlobalSettings,
-                        onReloadNow = {
-                            viewModel.reloadCurrentWeb()
-                            navigateTo(BrowserRoute)
-                        },
+                        onOpenKiwiLemur = { navigateTo(KiwiLemurRoute) },
                         onTestTelegram = viewModel::sendTestTelegramCard,
                         onResetDoneNies = viewModel::resetDoneNies
                     )
@@ -340,4 +307,3 @@ private fun CitaBotApp(
         }
     }
 }
-

@@ -35,7 +35,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -77,7 +79,7 @@ fun PopupPanelContent(
     onSaveAll: () -> Unit,
     onClearPersonal: (Int) -> Unit,
     onToggleBot: () -> Unit,
-    onClearCookies: () -> Unit,
+    onSyncRelay: () -> Unit,
     onAddPhone: (String) -> Unit,
     onRemovePhone: (String) -> Unit,
     onAddEmail: (String) -> Unit,
@@ -94,8 +96,7 @@ fun PopupPanelContent(
     onUpdateGlobalSettings: ((GlobalSettings) -> GlobalSettings) -> Unit,
     onTestTelegram: () -> Unit,
     onResetDoneNies: () -> Unit,
-    onTestScreenshot: () -> Unit,
-    onReloadNow: () -> Unit,
+    onOpenKiwiLemur: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val pc = LocalPanelColors.current
@@ -121,7 +122,7 @@ fun PopupPanelContent(
                 .verticalScroll(rememberScrollState())
         ) {
             PanelHeaderBanner(
-                onClearCookies = onClearCookies,
+                onSyncRelay = onSyncRelay,
                 onToggleTheme = {
                     val nextMode = if (pc.isDark) AppThemeMode.LIGHT.wire else AppThemeMode.DARK.wire
                     onUpdateGlobalSettings { it.copy(themeMode = nextMode) }
@@ -154,8 +155,8 @@ fun PopupPanelContent(
                     onUpdateGlobalSettings = onUpdateGlobalSettings,
                     onTestTelegram = onTestTelegram,
                     onResetDoneNies = onResetDoneNies,
-                    onTestScreenshot = onTestScreenshot,
-                    onReloadNow = onReloadNow
+                    onSyncRelay = onSyncRelay,
+                    onOpenKiwiLemur = onOpenKiwiLemur
                 )
 
                 // 4 Persons Tabs Row
@@ -199,7 +200,7 @@ fun PopupPanelContent(
                 val personName = SpainCatalog.PERSONS.getOrElse(state.activePerson) { "Fahad" }
                 val subIdx = (state.activeGlobalIdx % SpainCatalog.SUB_PROFILES_PER_PERSON)
                 val subLabel = activeProfile.summaryTitle(subIdx)
-                val provDisplay = activeProfile.provinciaText.ifBlank { "Sin provincia" }
+                val provDisplay = activeProfile.provinciaText.ifBlank { "No province" }
                 Surface(
                     color = if (state.botEnabled) pc.emeraldBg else pc.cardBg,
                     shape = RoundedCornerShape(8.dp),
@@ -207,7 +208,7 @@ fun PopupPanelContent(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "🤖 $personName > $subLabel | $provDisplay${if (state.botEnabled) " · ACTIVO" else ""}",
+                        text = "🤖 $personName > $subLabel | $provDisplay${if (state.botEnabled) " · ACTIVE" else ""}",
                         color = if (state.botEnabled) pc.emeraldBright else pc.textMuted,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -221,6 +222,7 @@ fun PopupPanelContent(
                 }
 
                 // Profile Name + Trash Clear + Start/Stop Square Toggle Row
+                key(activeProfile.globalIndex) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -229,7 +231,7 @@ fun PopupPanelContent(
                     PanelDarkTextField(
                         value = activeProfile.name,
                         onValueChange = { onUpdateProfile(activeProfile.copy(name = it)) },
-                        placeholder = "Nombre del perfil (ej: B4)",
+                        placeholder = "Profile name (e.g., B4)",
                         modifier = Modifier.weight(1f),
                         testTag = "panel_profile_name_input"
                     )
@@ -245,7 +247,7 @@ fun PopupPanelContent(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Default.DeleteOutline,
-                                contentDescription = "Limpiar datos personales",
+                                contentDescription = "Clear personal data",
                                 tint = pc.cyanBright,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -271,31 +273,31 @@ fun PopupPanelContent(
                     }
                 }
 
-                // Provincia / Tramite / Oficina Step2 / Oficina Step7
+                // Province / Procedure / Office Step2 / Office Step7
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PanelSectionTitleWithPill("🟪 PROVINCIA", pc.violetBright, "toca para seleccionar")
+                    PanelSectionTitleWithPill("🟪 PROVINCE", pc.violetBright, "tap to select")
                     PanelPickerBox(
                         value = activeProfile.provinciaText,
-                        placeholder = "Toca para seleccionar provincia...",
+                        placeholder = "Tap to select province...",
                         onClick = { openDialog = PanelDialog.PROVINCIA },
                         testTag = "panel_provincia_picker"
                     )
 
-                    PanelSectionTitleWithPill("🟪 TRÁMITE", pc.violetBright, "Policía · Extranjería · Regularización")
+                    PanelSectionTitleWithPill("🟪 PROCEDURE", pc.violetBright, "Police · Immigration · Regularization")
                     PanelPickerBox(
                         value = activeProfile.tramiteText,
-                        placeholder = "Toca para seleccionar trámite...",
+                        placeholder = "Tap to select procedure...",
                         onClick = { openDialog = PanelDialog.TRAMITE },
                         testTag = "panel_tramite_picker"
                     )
 
                     PanelSectionTitleWithPill(
-                        "🟪 OFICINA STEP2",
+                        "🟪 OFFICE STEP 2",
                         pc.violetBright,
-                        "vacío = normal · nombre = primero"
+                        "empty = normal · name = priority"
                     )
                     Text(
-                        text = "PROVINCIA KI LIST SE SELECT KARO — VACÍO = PEHLE PROVINCIA SELECT KARO",
+                        text = "SELECT FROM PROVINCE LIST — EMPTY = SELECT PROVINCE FIRST",
                         color = pc.textDim,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold
@@ -307,7 +309,7 @@ fun PopupPanelContent(
                     ) {
                         PanelPickerBox(
                             value = activeProfile.oficina2,
-                            placeholder = "Toca para seleccionar oficina...",
+                            placeholder = "Tap to select office...",
                             onClick = { openDialog = PanelDialog.OFICINA2 },
                             modifier = Modifier.weight(1f),
                             testTag = "panel_oficina2_picker"
@@ -320,19 +322,19 @@ fun PopupPanelContent(
                                 modifier = Modifier.size(42.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Close, contentDescription = "Limpiar Oficina Step2", tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Close, contentDescription = "Clear Office Step 2", tint = Color.White, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
                     }
 
                     PanelSectionTitleWithPill(
-                        "🟪 OFICINA",
+                        "🟪 OFFICE STEP 7",
                         pc.violetBright,
-                        "vacío = sin selección · \"cualquier\" = auto"
+                        "empty = none · \"cualquier\" = auto"
                     )
                     Text(
-                        text = "OFICINA: VACÍO=NINGUNA · \"CUALQUIER\"=CUALQUIERA · NOMBRE EXACTO=SOLO ESA",
+                        text = "OFFICE: EMPTY=NONE · \"CUALQUIER\"=ANY · EXACT NAME=ONLY THAT OFFICE",
                         color = pc.textDim,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold
@@ -350,7 +352,7 @@ fun PopupPanelContent(
                             testTag = "panel_oficina_step7_input"
                         )
                         PanelDarkButton(
-                            text = "🏢 Cualquier",
+                            text = "🏢 Any (auto)",
                             containerColor = pc.blueAccent,
                             borderColor = pc.cyanBright.copy(alpha = 0.4f),
                             textColor = Color.White,
@@ -360,8 +362,8 @@ fun PopupPanelContent(
                     }
                 }
 
-                // Método de Acceso
-                PanelSectionTitleWithPill("🔐 MÉTODO DE ACCESO", pc.violetBright)
+                // Access Method
+                PanelSectionTitleWithPill("🔐 ACCESS METHOD", pc.violetBright)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -372,7 +374,7 @@ fun PopupPanelContent(
                         selected = sinSel,
                         dotColor = pc.emeraldBright,
                         title = "Sin Cl@ve",
-                        subtitle = "Acceso directo\nSin certificado",
+                        subtitle = "Direct access\nNo certificate",
                         onClick = { onUpdateProfile(activeProfile.copy(acceso = AccesoMode.SIN_CLAVE.wire)) },
                         modifier = Modifier.weight(1f),
                         testTag = "panel_acceso_sin_clave"
@@ -381,7 +383,7 @@ fun PopupPanelContent(
                         selected = conSel,
                         dotColor = pc.blueAccent,
                         title = "Con Cl@ve",
-                        subtitle = "PIN / Permanente\neIdentifier / Cert.",
+                        subtitle = "PIN / Permanent\neIdentifier / Cert.",
                         onClick = { onUpdateProfile(activeProfile.copy(acceso = AccesoMode.CON_CLAVE.wire)) },
                         modifier = Modifier.weight(1f),
                         testTag = "panel_acceso_con_clave"
@@ -391,7 +393,7 @@ fun PopupPanelContent(
                 if (activeProfile.acceso == AccesoMode.CON_CLAVE.wire) {
                     PanelSectionCard(borderColor = pc.inputBorder) {
                         Text(
-                            text = "🔑 TIPO DE IDENTIFICACIÓN",
+                            text = "🔑 IDENTIFICATION TYPE",
                             color = pc.amberBright,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
@@ -404,15 +406,15 @@ fun PopupPanelContent(
                             ConClaveSubCard(
                                 selected = activeProfile.ccmode == ConClaveMode.PIN.wire,
                                 title = "📌 Cl@ve PIN",
-                                sub = "Temporal",
+                                sub = "Temporary",
                                 onClick = { onUpdateProfile(activeProfile.copy(ccmode = ConClaveMode.PIN.wire)) },
                                 modifier = Modifier.weight(1f),
                                 testTag = "panel_cc_pin"
                             )
                             ConClaveSubCard(
                                 selected = activeProfile.ccmode == ConClaveMode.PERMANENTE.wire,
-                                title = "🔒 Permanente",
-                                sub = "Contraseña",
+                                title = "🔒 Permanent",
+                                sub = "Password",
                                 onClick = { onUpdateProfile(activeProfile.copy(ccmode = ConClaveMode.PERMANENTE.wire)) },
                                 modifier = Modifier.weight(1f),
                                 testTag = "panel_cc_perm"
@@ -429,7 +431,7 @@ fun PopupPanelContent(
                         if (activeProfile.ccmode == ConClaveMode.CERTIFICADO.wire) {
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = "🔒 TEXTO DEL CERTIFICADO",
+                                text = "🔒 CERTIFICATE TEXT",
                                 color = pc.amberBright,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
@@ -438,12 +440,12 @@ fun PopupPanelContent(
                             PanelDarkTextField(
                                 value = activeProfile.certText,
                                 onValueChange = { onUpdateProfile(activeProfile.copy(certText = it)) },
-                                placeholder = "ej: GARCIA LOPEZ",
+                                placeholder = "e.g., GARCIA LOPEZ",
                                 testTag = "panel_cert_text_input"
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "💡 Bot busca este texto en el diálogo de certificados.",
+                                text = "💡 Bot looks for this text in the certificate selection dialog.",
                                 color = pc.amberBright,
                                 fontSize = 10.sp
                             )
@@ -451,9 +453,9 @@ fun PopupPanelContent(
                     }
                 }
 
-                // Datos Personales
-                PanelSectionTitleWithPill("👤 DATOS PERSONALES", pc.violetBright, "autofill automático")
-                PanelFieldCaption("NIE / DNI / PASAPORTE")
+                // Personal Details
+                PanelSectionTitleWithPill("👤 PERSONAL DETAILS", pc.violetBright, "auto-fill")
+                PanelFieldCaption("NIE / DNI / PASSPORT")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -469,9 +471,10 @@ fun PopupPanelContent(
                                 onUpdateProfile(activeProfile.copy(nie = nextDoc, nombre = nextName))
                                 smartPasteNote = "Smart Paste: ${nextDoc.ifBlank { "-" }} · ${nextName.ifBlank { "-" }}"
                             } else {
-                                onUpdateProfile(activeProfile.copy(nie = raw.uppercase()))
+                                onUpdateProfile(activeProfile.copy(nie = raw))
                             }
                         },
+                        uppercase = true,
                         placeholder = "Z5369096G",
                         modifier = Modifier.weight(1f),
                         testTag = "panel_nie_input"
@@ -484,9 +487,9 @@ fun PopupPanelContent(
                                 val nextDoc = parsed.doc ?: activeProfile.nie
                                 val nextName = parsed.name ?: activeProfile.nombre
                                 onUpdateProfile(activeProfile.copy(nie = nextDoc, nombre = nextName))
-                                smartPasteNote = "Pegado: ${parsed.doc ?: "sin NIE"} | ${parsed.name ?: "sin nombre"}"
+                                smartPasteNote = "Pasted: ${parsed.doc ?: "no NIE"} | ${parsed.name ?: "no name"}"
                             } else {
-                                smartPasteNote = "Portapapeles vacío"
+                                smartPasteNote = "Clipboard is empty"
                             }
                         },
                         color = pc.cardBg,
@@ -500,9 +503,9 @@ fun PopupPanelContent(
                             modifier = Modifier.padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.ContentPaste, contentDescription = "Pegar", tint = pc.cyanBright, modifier = Modifier.size(15.dp))
+                            Icon(Icons.Default.ContentPaste, contentDescription = "Paste", tint = pc.cyanBright, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Pegar", color = pc.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Paste", color = pc.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -512,19 +515,21 @@ fun PopupPanelContent(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
-                        PanelFieldCaption("NOMBRE")
+                        PanelFieldCaption("FIRST NAME")
                         PanelDarkTextField(
                             value = activeProfile.nombre,
-                            onValueChange = { onUpdateProfile(activeProfile.copy(nombre = it.uppercase())) },
-                            placeholder = "Nombre",
+                            onValueChange = { onUpdateProfile(activeProfile.copy(nombre = it)) },
+                            uppercase = true,
+                            placeholder = "First name",
                             testTag = "panel_nombre_input"
                         )
                     }
                     Column(Modifier.weight(1f)) {
-                        PanelFieldCaption("APELLIDO 1")
+                        PanelFieldCaption("SURNAME 1")
                         PanelDarkTextField(
                             value = activeProfile.ap1,
-                            onValueChange = { onUpdateProfile(activeProfile.copy(ap1 = it.uppercase())) },
+                            onValueChange = { onUpdateProfile(activeProfile.copy(ap1 = it)) },
+                            uppercase = true,
                             placeholder = "García",
                             testTag = "panel_ap1_input"
                         )
@@ -533,26 +538,27 @@ fun PopupPanelContent(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
-                        PanelFieldCaption("APELLIDO 2")
+                        PanelFieldCaption("SURNAME 2")
                         PanelDarkTextField(
                             value = activeProfile.ap2,
-                            onValueChange = { onUpdateProfile(activeProfile.copy(ap2 = it.uppercase())) },
+                            onValueChange = { onUpdateProfile(activeProfile.copy(ap2 = it)) },
+                            uppercase = true,
                             placeholder = "López",
                             testTag = "panel_ap2_input"
                         )
                     }
                     Column(Modifier.weight(1f)) {
-                        PanelFieldCaption("FECHA NAC. (YYYY O DD/MM/YYYY)")
+                        PanelFieldCaption("BIRTH DATE (YYYY OR DD/MM/YYYY)")
                         PanelDarkTextField(
                             value = activeProfile.fnac,
                             onValueChange = { onUpdateProfile(activeProfile.copy(fnac = it)) },
-                            placeholder = "2003 o 01/01/2003",
+                            placeholder = "2003 or 01/01/2003",
                             testTag = "panel_fnac_input"
                         )
                     }
                 }
 
-                PanelFieldCaption("PAÍS NACIONALIDAD")
+                PanelFieldCaption("NATIONALITY COUNTRY")
                 PanelPickerBox(
                     value = activeProfile.pais,
                     placeholder = "ANGOLA",
@@ -566,7 +572,7 @@ fun PopupPanelContent(
                     verticalAlignment = Alignment.Bottom
                 ) {
                     Column(Modifier.weight(1f)) {
-                        PanelFieldCaption("TELÉFONO")
+                        PanelFieldCaption("PHONE")
                         PanelPickerBox(
                             value = activeProfile.tel,
                             placeholder = "0034...",
@@ -583,14 +589,14 @@ fun PopupPanelContent(
                             .testTag("panel_tel_clear_btn")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Close, contentDescription = "Limpiar teléfono", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Close, contentDescription = "Clear phone", tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
                     Column(Modifier.weight(1f)) {
                         PanelFieldCaption("EMAIL")
                         PanelPickerBox(
                             value = activeProfile.email,
-                            placeholder = "correo@gmail.com",
+                            placeholder = "email@gmail.com",
                             onClick = { openDialog = PanelDialog.EMAIL },
                             showArrow = false,
                             testTag = "panel_email_picker"
@@ -598,11 +604,11 @@ fun PopupPanelContent(
                     }
                 }
 
-                // LIBRE — RANGO DE FECHAS
-                PanelSectionTitleWithPill("🟪 LIBRE — RANGO DE FECHAS", pc.violetBright)
+                // LIBRE — DATE RANGE
+                PanelSectionTitleWithPill("🟪 LIBRE — DATE RANGE", pc.violetBright)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
-                        PanelFieldCaption("INICIO")
+                        PanelFieldCaption("START")
                         PanelPickerBox(
                             value = activeProfile.s4s,
                             placeholder = "DD/MM/YYYY",
@@ -612,7 +618,7 @@ fun PopupPanelContent(
                         )
                     }
                     Column(Modifier.weight(1f)) {
-                        PanelFieldCaption("FIN")
+                        PanelFieldCaption("END")
                         PanelPickerBox(
                             value = activeProfile.s4e,
                             placeholder = "DD/MM/YYYY",
@@ -623,11 +629,11 @@ fun PopupPanelContent(
                     }
                 }
 
-                // CITA — RANGO DE FECHAS
-                PanelSectionTitleWithPill("🟪 CITA — RANGO DE FECHAS", pc.violetBright)
+                // CITA — DATE RANGE
+                PanelSectionTitleWithPill("🟪 CITA — DATE RANGE", pc.violetBright)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
-                        PanelFieldCaption("INICIO")
+                        PanelFieldCaption("START")
                         PanelPickerBox(
                             value = activeProfile.c4s,
                             placeholder = "DD/MM/YYYY",
@@ -637,7 +643,7 @@ fun PopupPanelContent(
                         )
                     }
                     Column(Modifier.weight(1f)) {
-                        PanelFieldCaption("FIN")
+                        PanelFieldCaption("END")
                         PanelPickerBox(
                             value = activeProfile.c4e,
                             placeholder = "DD/MM/YYYY",
@@ -648,21 +654,36 @@ fun PopupPanelContent(
                     }
                 }
 
-                // SIGUIENTE BUTTON DELAY (purple card matching screenshot)
+                // NEXT BUTTON DELAY (purple card matching design)
                 PanelSectionCard(borderColor = pc.violet, containerColor = pc.violetBg.copy(alpha = 0.65f)) {
-                    PanelSectionTitleWithPill("⏱ SIGUIENTE BUTTON DELAY", pc.violetBright, "milliseconds")
+                    PanelSectionTitleWithPill("⏱ NEXT BUTTON DELAY", pc.violetBright, "milliseconds")
                     Spacer(Modifier.height(8.dp))
-                    PanelFieldCaption("DATE RANGE KE BAAD")
+                    PanelFieldCaption("AFTER DATE RANGE")
+                    var delayDateText by remember(activeProfile.globalIndex) {
+                        mutableStateOf(activeProfile.delayDate.toString())
+                    }
+                    LaunchedEffect(activeProfile.delayDate) {
+                        if (delayDateText.isNotEmpty() && delayDateText.toIntOrNull() != activeProfile.delayDate) {
+                            delayDateText = activeProfile.delayDate.toString()
+                        }
+                    }
                     PanelDarkTextField(
-                        value = activeProfile.delayDate.toString(),
-                        onValueChange = { v -> onUpdateProfile(activeProfile.copy(delayDate = v.toIntOrNull() ?: 3000)) },
+                        value = delayDateText,
+                        onValueChange = { v ->
+                            delayDateText = v
+                            val num = v.toIntOrNull()
+                            if (num != null) {
+                                onUpdateProfile(activeProfile.copy(delayDate = num))
+                            }
+                        },
                         numericOnly = true,
+                        placeholder = "3000",
                         modifier = Modifier.fillMaxWidth(0.55f),
                         testTag = "panel_delay_date"
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "💡 Default: Date=3000ms · Badha do agar site slow ho",
+                        text = "💡 Default: Date=3000ms · Increase if site is slow",
                         color = pc.amberBright,
                         fontSize = 10.sp
                     )
@@ -672,7 +693,7 @@ fun PopupPanelContent(
                     Spacer(Modifier.height(8.dp))
 
                     Text(
-                        text = "📞 TELEFONO / ✉️ EMAIL TIMING (MS)",
+                        text = "📞 PHONE / ✉️ EMAIL TIMING (MS)",
                         color = pc.cyanBright,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
@@ -680,7 +701,7 @@ fun PopupPanelContent(
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
-                            PanelFieldCaption("NUMBER PASTE KE BAAD")
+                            PanelFieldCaption("AFTER NUMBER PASTE")
                             PanelDarkTextField(
                                 value = activeProfile.telPasteMs?.toString().orEmpty(),
                                 onValueChange = { v -> onUpdateProfile(activeProfile.copy(telPasteMs = v.toIntOrNull())) },
@@ -689,7 +710,7 @@ fun PopupPanelContent(
                             )
                         }
                         Column(Modifier.weight(1f)) {
-                            PanelFieldCaption("REMOVE (HAR DIGIT)")
+                            PanelFieldCaption("REMOVE (PER DIGIT)")
                             PanelDarkTextField(
                                 value = activeProfile.telRemoveMs?.toString().orEmpty(),
                                 onValueChange = { v -> onUpdateProfile(activeProfile.copy(telRemoveMs = v.toIntOrNull())) },
@@ -701,7 +722,7 @@ fun PopupPanelContent(
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
-                            PanelFieldCaption("RETYPE (HAR DIGIT)")
+                            PanelFieldCaption("RETYPE (PER DIGIT)")
                             PanelDarkTextField(
                                 value = activeProfile.telRetypeMs?.toString().orEmpty(),
                                 onValueChange = { v -> onUpdateProfile(activeProfile.copy(telRetypeMs = v.toIntOrNull())) },
@@ -710,7 +731,7 @@ fun PopupPanelContent(
                             )
                         }
                         Column(Modifier.weight(1f)) {
-                            PanelFieldCaption("EMAIL PASTE SE PEHLE")
+                            PanelFieldCaption("BEFORE EMAIL PASTE")
                             PanelDarkTextField(
                                 value = activeProfile.emailPasteMs?.toString().orEmpty(),
                                 onValueChange = { v -> onUpdateProfile(activeProfile.copy(emailPasteMs = v.toIntOrNull())) },
@@ -720,7 +741,7 @@ fun PopupPanelContent(
                         }
                     }
                     Spacer(Modifier.height(6.dp))
-                    PanelFieldCaption("SIGUIENTE CLICK (EMAIL KE BAAD)")
+                    PanelFieldCaption("NEXT CLICK (AFTER EMAIL)")
                     PanelDarkTextField(
                         value = activeProfile.step8SigMs?.toString().orEmpty(),
                         onValueChange = { v -> onUpdateProfile(activeProfile.copy(step8SigMs = v.toIntOrNull())) },
@@ -729,7 +750,7 @@ fun PopupPanelContent(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "💡 Khali = default (180 · 180 · 180 · 160 · 1100) · 0 = foran · Save ke baad agle page se lagta hai",
+                        text = "💡 Empty = default (180 · 180 · 180 · 160 · 1100) · 0 = instant · Applies on next page after Save",
                         color = pc.amberBright,
                         fontSize = 10.sp
                     )
@@ -739,7 +760,7 @@ fun PopupPanelContent(
                     Spacer(Modifier.height(8.dp))
 
                     Text(
-                        text = "🪪 NIE/DNI/PASAPORTE TYPING SPEED",
+                        text = "🪪 NIE/DNI/PASSPORT TYPING SPEED",
                         color = pc.cyanBright,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
@@ -756,7 +777,7 @@ fun PopupPanelContent(
                             )
                         }
                         Column(Modifier.weight(1f)) {
-                            PanelFieldCaption("FIELD KE BAAD DELAY (MS)")
+                            PanelFieldCaption("DELAY AFTER FIELD (MS)")
                             PanelDarkTextField(
                                 value = activeProfile.delayNieAfter?.toString().orEmpty(),
                                 onValueChange = { v -> onUpdateProfile(activeProfile.copy(delayNieAfter = v.toIntOrNull())) },
@@ -780,6 +801,7 @@ fun PopupPanelContent(
                         placeholder = SpainCatalog.DEFAULT_CAPTCH_KEY,
                         testTag = "panel_captcha_key_input"
                     )
+                }
                 }
 
                 // Bottom Orange-Pink Save All CTA
@@ -809,7 +831,7 @@ fun PopupPanelContent(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "💾 Guardar Todos los Perfiles",
+                            text = "💾 Save All Profiles",
                             color = Color.White,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
@@ -825,7 +847,7 @@ fun PopupPanelContent(
     // Pickers & Confirmation Dialogs
     when (openDialog) {
         PanelDialog.PROVINCIA -> SearchableListPickerDialog(
-            title = "Selecciona Provincia",
+            title = "Select Province",
             items = SpainCatalog.PROVINCIAS,
             selectedItem = activeProfile.provinciaText,
             onSelect = { prov ->
@@ -844,14 +866,14 @@ fun PopupPanelContent(
             onDismiss = { openDialog = PanelDialog.NONE }
         )
         PanelDialog.OFICINA2 -> SearchableListPickerDialog(
-            title = if (activeProfile.provinciaText.isNotBlank()) "Oficina Step 2 — ${activeProfile.provinciaText}"
-            else "Selecciona Provincia primero",
+            title = if (activeProfile.provinciaText.isNotBlank()) "Office Step 2 — ${activeProfile.provinciaText}"
+            else "Select Province first",
             items = state.oficinasByProv[activeProfile.provinciaText] ?: emptyList(),
             selectedItem = activeProfile.oficina2,
-            emptyHint = if (activeProfile.provinciaText.isBlank()) "Selecciona una Provincia arriba primero."
-            else "Sin oficinas guardadas. Toca '+ Añadir Oficina'.",
+            emptyHint = if (activeProfile.provinciaText.isBlank()) "Select a Province above first."
+            else "No saved offices. Tap '+ Add Office'.",
             canAdd = activeProfile.provinciaText.isNotBlank(),
-            addLabel = "Añadir Oficina",
+            addLabel = "Add Office",
             onAdd = { v -> onAddOficina2(activeProfile.provinciaText, v) },
             onRemove = { v -> onRemoveOficina2(activeProfile.provinciaText, v) },
             onSelect = { v ->
@@ -861,7 +883,7 @@ fun PopupPanelContent(
             onDismiss = { openDialog = PanelDialog.NONE }
         )
         PanelDialog.PAIS -> SearchableListPickerDialog(
-            title = "País Nacionalidad",
+            title = "Nationality Country",
             items = SpainCatalog.COUNTRIES,
             selectedItem = activeProfile.pais,
             onSelect = { p ->
@@ -871,11 +893,11 @@ fun PopupPanelContent(
             onDismiss = { openDialog = PanelDialog.NONE }
         )
         PanelDialog.TEL -> SearchableListPickerDialog(
-            title = "Selecciona Teléfono",
+            title = "Select Phone",
             items = state.phoneList,
             selectedItem = activeProfile.tel,
             canAdd = true,
-            addLabel = "Añadir Tel",
+            addLabel = "Add Phone",
             onAdd = onAddPhone,
             onRemove = onRemovePhone,
             onSelect = { t ->
@@ -885,11 +907,11 @@ fun PopupPanelContent(
             onDismiss = { openDialog = PanelDialog.NONE }
         )
         PanelDialog.EMAIL -> SearchableListPickerDialog(
-            title = "Selecciona Email",
+            title = "Select Email",
             items = state.emailList,
             selectedItem = activeProfile.email,
             canAdd = true,
-            addLabel = "Añadir Email",
+            addLabel = "Add Email",
             onAdd = onAddEmail,
             onRemove = onRemoveEmail,
             onSelect = { e ->
@@ -899,37 +921,37 @@ fun PopupPanelContent(
             onDismiss = { openDialog = PanelDialog.NONE }
         )
         PanelDialog.DATE_LIBRE_START -> CitaDatePickerDialog(
-            title = "Inicio Rango Libre",
+            title = "Libre Range Start",
             initialDateDdMmYyyy = activeProfile.s4s,
             onConfirmDate = { onUpdateProfile(activeProfile.copy(s4s = it)) },
             onClearDate = { onUpdateProfile(activeProfile.copy(s4s = "")) },
             onDismiss = { openDialog = PanelDialog.NONE }
         )
         PanelDialog.DATE_LIBRE_END -> CitaDatePickerDialog(
-            title = "Fin Rango Libre",
+            title = "Libre Range End",
             initialDateDdMmYyyy = activeProfile.s4e,
             onConfirmDate = { onUpdateProfile(activeProfile.copy(s4e = it)) },
             onClearDate = { onUpdateProfile(activeProfile.copy(s4e = "")) },
             onDismiss = { openDialog = PanelDialog.NONE }
         )
         PanelDialog.DATE_CITA_START -> CitaDatePickerDialog(
-            title = "Inicio Rango Cita",
+            title = "Cita Range Start",
             initialDateDdMmYyyy = activeProfile.c4s,
             onConfirmDate = { onUpdateProfile(activeProfile.copy(c4s = it)) },
             onClearDate = { onUpdateProfile(activeProfile.copy(c4s = "")) },
             onDismiss = { openDialog = PanelDialog.NONE }
         )
         PanelDialog.DATE_CITA_END -> CitaDatePickerDialog(
-            title = "Fin Rango Cita",
+            title = "Cita Range End",
             initialDateDdMmYyyy = activeProfile.c4e,
             onConfirmDate = { onUpdateProfile(activeProfile.copy(c4e = it)) },
             onClearDate = { onUpdateProfile(activeProfile.copy(c4e = "")) },
             onDismiss = { openDialog = PanelDialog.NONE }
         )
         PanelDialog.CONFIRM_CLEAR_PERSONAL -> ConfirmActionDialog(
-            title = "Limpiar datos personales",
-            message = "¿Seguro que quieres borrar NIE, Nombre, Apellidos y Fecha de Nacimiento de P${(state.activeGlobalIdx % 8) + 1}?",
-            confirmText = "Borrar",
+            title = "Clear personal data",
+            message = "Are you sure you want to clear NIE, First Name, Surnames, and Birth Date for P${(state.activeGlobalIdx % 8) + 1}?",
+            confirmText = "Clear",
             onConfirm = { onClearPersonal(state.activeGlobalIdx) },
             onDismiss = { openDialog = PanelDialog.NONE }
         )
